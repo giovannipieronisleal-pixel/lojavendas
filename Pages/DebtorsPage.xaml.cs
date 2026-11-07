@@ -111,11 +111,7 @@ public partial class DebtorsPage : ContentPage
             var action = await DisplayActionSheetAsync(title, "Fechar", null, "Compartilhar comprovante");
             if (action == "Compartilhar comprovante")
             {
-                await Share.Default.RequestAsync(new ShareTextRequest
-                {
-                    Title = title,
-                    Text = receipt
-                });
+                await ShareReceiptAsync(title, receipt);
             }
             else
             {
@@ -169,11 +165,7 @@ public partial class DebtorsPage : ContentPage
                 "Compartilhar comprovante");
             if (action == "Compartilhar comprovante")
             {
-                await Share.Default.RequestAsync(new ShareTextRequest
-                {
-                    Title = $"Comprovante {payment.ReceiptNumber}",
-                    Text = receipt
-                });
+                await ShareReceiptAsync($"Comprovante {payment.ReceiptNumber}", receipt);
             }
             else
             {
@@ -267,6 +259,27 @@ public partial class DebtorsPage : ContentPage
         $"Saldo restante: {FormatCurrency(payment.OutstandingAfter)}\n" +
         $"Atendente: {sale.SellerName}\n\n" +
         "Comprovante comercial; não substitui nota fiscal.";
+
+    private static async Task ShareReceiptAsync(string title, string receipt)
+    {
+        var shell = Shell.Current as AppShell;
+        try
+        {
+            if (shell is not null)
+                shell.SuppressAutoSignOut = true;
+
+            await Share.Default.RequestAsync(new ShareTextRequest
+            {
+                Title = title,
+                Text = receipt
+            });
+        }
+        finally
+        {
+            if (shell is not null)
+                shell.SuppressAutoSignOut = false;
+        }
+    }
 
     private static string FormatCurrency(decimal value) =>
         value.ToString("C", CultureInfo.GetCultureInfo("pt-BR"));

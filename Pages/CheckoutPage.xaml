@@ -262,10 +262,10 @@
                                        FontFamily="Inter"
                                        FontSize="12"
                                        TextColor="#727871" />
-                                <VerticalStackLayout x:Name="CashPaymentPanel" Spacing="8">
-                                    <Label Text="Total pago / recebido (R$)" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                                <VerticalStackLayout x:Name="CashPaymentPanel" Spacing="6">
+                                    <Label Text="Valor recebido para troco (R$) — opcional" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
                                     <Entry x:Name="AmountReceivedEntry"
-                                           Placeholder="Ex.: 100,00"
+                                           Placeholder="Em branco = valor exato do total"
                                            Keyboard="Numeric"
                                            FontFamily="Inter"
                                            FontSize="15"
@@ -273,21 +273,22 @@
                                            TextColor="#242B28"
                                            PlaceholderColor="#727871"
                                            BackgroundColor="#F6F5F0" />
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <Label Text="Troco" FontFamily="Inter" FontSize="14" TextColor="#242B28" />
-                                        <Label x:Name="ChangeLabel" Grid.Column="1" Text="R$ 0,00" FontFamily="Inter" FontSize="15" FontAttributes="Bold" TextColor="#293F35" />
-                                    </Grid>
                                 </VerticalStackLayout>
                                 <Label x:Name="PayLaterHint" Text="Ao concluir, escolha um cliente existente ou digite o nome para somar na conta dele." IsVisible="False" FontFamily="Inter" FontSize="12" TextColor="#727871" />
                             </VerticalStackLayout>
                             <BoxView HeightRequest="1" Margin="16,0" Color="#E4E6DF" />
                             <VerticalStackLayout Padding="16" BackgroundColor="#293F35" Spacing="12">
-                                <Grid ColumnDefinitions="*,Auto">
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                     <VerticalStackLayout Spacing="4">
                                         <Label Text="Total da venda" FontFamily="Inter" FontSize="12" TextColor="#D7DBD2" />
+                                        <Label x:Name="TotalLabel" Text="R$ 0,00" FontFamily="Inter" FontSize="24" FontAttributes="Bold" TextColor="White" />
                                         <Label x:Name="CartSummaryLabel" Text="0 itens" FontFamily="Inter" FontSize="11" TextColor="#B8C4B8" />
                                     </VerticalStackLayout>
-                                    <Label x:Name="TotalLabel" Grid.Column="1" Text="R$ 0,00" FontFamily="Inter" FontSize="24" FontAttributes="Bold" TextColor="White" VerticalTextAlignment="Center" />
+                                    <VerticalStackLayout x:Name="ChangeSummaryBox" Grid.Column="1" Spacing="4" HorizontalOptions="End">
+                                        <Label Text="Troco" FontFamily="Inter" FontSize="12" TextColor="#D7DBD2" HorizontalTextAlignment="End" />
+                                        <Label x:Name="ChangeLabel" Text="R$ 0,00" FontFamily="Inter" FontSize="24" FontAttributes="Bold" TextColor="#D4E6B0" HorizontalTextAlignment="End" />
+                                        <Label x:Name="ChangeSubtitleLabel" Text="Pagamento exato" FontFamily="Inter" FontSize="11" TextColor="#B8C4B8" HorizontalTextAlignment="End" />
+                                    </VerticalStackLayout>
                                 </Grid>
                                 <Label x:Name="CheckoutErrorLabel" IsVisible="False" FontFamily="Inter" FontSize="12" TextColor="#FFD5CA" />
                                 <Button Text="Concluir venda   →" BackgroundColor="#D4E6B0" TextColor="#293F35" FontFamily="Inter" FontAttributes="Bold" FontSize="14" Padding="14,12" Clicked="OnReceiveClicked" />

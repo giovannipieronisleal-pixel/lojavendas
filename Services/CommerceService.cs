@@ -97,6 +97,59 @@ public sealed class CommerceService
     }
 
     /// <summary>
+    /// Importa uma lista de produtos: cria os códigos novos e atualiza (somando ao estoque) os códigos já existentes.
+    /// </summary>
+    public async Task<(int Created, int Updated)> ImportProductsAsync(IReadOnlyList<ProductInput> inputs)
+    {
+        await EnsureInitializedAsync();
+        if (inputs.Count == 0)
+            throw new ArgumentException("A planilha não contém nenhum produto para importar.");
+
+        foreach (var input in inputs)
+            ValidateProduct(input);
+
+        var created = 0;
+        var updated = 0;
+
+        await _database.RunInTransactionAsync(connection =>
+        {
+            var existingByCode = connection.Table<ProductRecord>()
+                .ToList()
+                .ToDictionary(p => p.Code.Trim(), StringComparer.OrdinalIgnoreCase);
+
+            foreach (var input in inputs)
+            {
+                var code = input.Code.Trim();
+                if (existingByCode.TryGetValue(code, out var existing))
+                {
+                    existing.Name = input.Name.Trim();
+                    existing.Category = input.Category.Trim();
+                    existing.Price = input.Price;
+                    existing.Stock = checked(existing.Stock + input.Stock);
+                    connection.Update(existing);
+                    updated++;
+                }
+                else
+                {
+                    var product = new ProductRecord
+                    {
+                        Name = input.Name.Trim(),
+                        Code = code,
+                        Category = input.Category.Trim(),
+                        Price = input.Price,
+                        Stock = input.Stock
+                    };
+                    connection.Insert(product);
+                    existingByCode[code] = product;
+                    created++;
+                }
+            }
+        });
+
+        return (created, updated);
+    }
+
+    /// <summary>
     /// Nomes de clientes que já tiveram vendas a prazo (grafia mais recente de cada cliente).
     /// </summary>
     public async Task<IReadOnlyList<string>> GetCreditCustomerNamesAsync()

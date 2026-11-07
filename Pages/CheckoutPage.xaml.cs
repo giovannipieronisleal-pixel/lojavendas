@@ -188,6 +188,7 @@ public partial class CheckoutPage : ContentPage
         ProductSearchResults.IsVisible = false;
         NoProductsFoundLabel.IsVisible = false;
         CheckoutErrorLabel.IsVisible = false;
+        DismissKeyboard();
     }
 
     private void OnDecreaseQuantityClicked(object? sender, EventArgs e)
@@ -244,6 +245,7 @@ public partial class CheckoutPage : ContentPage
         ProductSearchResults.IsVisible = false;
         NoProductsFoundLabel.IsVisible = false;
         UpdateTotals();
+        DismissKeyboard();
     }
 
     private void OnRemoveItemClicked(object? sender, EventArgs e)
@@ -270,6 +272,7 @@ public partial class CheckoutPage : ContentPage
         SetPaymentButtonStyle(PixPaymentButton, paymentMethod == "Pix");
         SetPaymentButtonStyle(CardPaymentButton, paymentMethod == "Cartão");
         SetPaymentButtonStyle(PayLaterButton, paymentMethod == "Pagar depois");
+        UpdateChangeDisplay();
     }
 
     private static void SetPaymentButtonStyle(Button button, bool isSelected)
@@ -279,10 +282,36 @@ public partial class CheckoutPage : ContentPage
         button.BorderColor = isSelected ? Color.FromArgb("#52675E") : Color.FromArgb("#D7DBD2");
     }
 
-    private void OnAmountReceivedChanged(object? sender, TextChangedEventArgs e)
+    private void OnAmountReceivedChanged(object? sender, TextChangedEventArgs e) =>
+        UpdateChangeDisplay();
+
+    private void UpdateChangeDisplay()
     {
-        var parsed = TryParseMoney(e.NewTextValue, out var received);
-        ChangeLabel.Text = parsed ? FormatCurrency(Math.Max(0, received - Total)) : FormatCurrency(0);
+        if (ChangeLabel is null || ChangeSubtitleLabel is null)
+            return;
+
+        if (_paymentMethod != "Dinheiro" || string.IsNullOrWhiteSpace(AmountReceivedEntry?.Text))
+        {
+            ChangeLabel.Text = FormatCurrency(0);
+            ChangeSubtitleLabel.Text = _paymentMethod == "Pagar depois"
+                ? "Venda a prazo"
+                : "Pagamento exato";
+            return;
+        }
+
+        if (TryParseMoney(AmountReceivedEntry.Text, out var received))
+        {
+            var change = Math.Max(0, received - Total);
+            ChangeLabel.Text = FormatCurrency(change);
+            ChangeSubtitleLabel.Text = received >= Total
+                ? $"Recebido: {FormatCurrency(received)}"
+                : "Valor menor que o total";
+        }
+        else
+        {
+            ChangeLabel.Text = FormatCurrency(0);
+            ChangeSubtitleLabel.Text = "Valor inválido";
+        }
     }
 
     private async void OnReceiveClicked(object? sender, EventArgs e)
@@ -318,11 +347,11 @@ public partial class CheckoutPage : ContentPage
         }
 
         var amountPaid = Total;
-        if (paymentMethod == "Dinheiro")
+        if (paymentMethod == "Dinheiro" && !string.IsNullOrWhiteSpace(AmountReceivedEntry.Text))
         {
             if (!TryParseMoney(AmountReceivedEntry.Text, out amountPaid) || amountPaid < Total)
             {
-                ShowCheckoutError("O valor recebido precisa ser igual ou maior que o total.");
+                ShowCheckoutError("O valor recebido precisa ser igual ou maior que o total (ou deixe em branco para valor exato).");
                 return;
             }
         }
@@ -421,8 +450,25 @@ public partial class CheckoutPage : ContentPage
         CartCountLabel.Text = $"{quantity} {(quantity == 1 ? "item" : "itens")}";
         CartSummaryLabel.Text = CartCountLabel.Text;
         TotalLabel.Text = FormatCurrency(Total);
-        if (TryParseMoney(AmountReceivedEntry.Text, out var received))
-            ChangeLabel.Text = FormatCurrency(Math.Max(0, received - Total));
+        UpdateChangeDisplay();
+    }
+
+    private void DismissKeyboard()
+    {
+        ProductSearchEntry.IsEnabled = false;
+        ProductSearchEntry.IsEnabled = true;
+        ProductSearchEntry.Unfocus();
+        AmountReceivedEntry.Unfocus();
+#if ANDROID
+        var activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
+        var token = activity?.CurrentFocus?.WindowToken ?? activity?.Window?.DecorView?.WindowToken;
+        if (activity?.GetSystemService(Android.Content.Context.InputMethodService) is Android.Views.InputMethods.InputMethodManager imm &&
+            token is not null)
+        {
+            imm.HideSoftInputFromWindow(token, Android.Views.InputMethods.HideSoftInputFlags.None);
+        }
+        activity?.CurrentFocus?.ClearFocus();
+#endif
     }
 
     private void ShowCheckoutError(string message)

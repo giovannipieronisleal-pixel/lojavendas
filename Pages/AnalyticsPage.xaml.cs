@@ -388,11 +388,7 @@ public partial class AnalyticsPage : ContentPage
                 "Compartilhar arquivo");
             if (action == "Compartilhar arquivo")
             {
-                await Share.Default.RequestAsync(new ShareFileRequest
-                {
-                    Title = "Backup dos dados da loja",
-                    File = new ShareFile(backupPath)
-                });
+                await ShareFileSafelyAsync("Backup dos dados da loja", backupPath);
             }
         }
         catch (Exception exception)
@@ -436,16 +432,33 @@ public partial class AnalyticsPage : ContentPage
                 FileSystem.CacheDirectory,
                 $"analise-vendas-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
             await File.WriteAllTextAsync(reportPath, "\uFEFF" + csv, Encoding.UTF8);
-            await Share.Default.RequestAsync(new ShareFileRequest
-            {
-                Title = "Análise de vendas",
-                File = new ShareFile(reportPath)
-            });
+            await ShareFileSafelyAsync("Análise de vendas", reportPath);
         }
         catch (Exception exception)
         {
             _logger.LogError(exception, "Falha ao exportar análise de vendas.");
             await DisplayAlertAsync("Erro ao exportar", "Não foi possível gerar ou compartilhar o relatório.", "OK");
+        }
+    }
+
+    private static async Task ShareFileSafelyAsync(string title, string filePath)
+    {
+        var shell = Shell.Current as AppShell;
+        try
+        {
+            if (shell is not null)
+                shell.SuppressAutoSignOut = true;
+
+            await Share.Default.RequestAsync(new ShareFileRequest
+            {
+                Title = title,
+                File = new ShareFile(filePath)
+            });
+        }
+        finally
+        {
+            if (shell is not null)
+                shell.SuppressAutoSignOut = false;
         }
     }
 

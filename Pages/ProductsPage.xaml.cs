@@ -174,4 +174,117 @@ public partial class ProductsPage : ContentPage
             await DisplayAlertAsync("Erro ao atualizar estoque", "O estoque não foi atualizado no banco local.", "OK");
         }
     }
+
+    private async void OnExportExcelClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            var products = await _commerceService.GetProductsAsync();
+            if (products.Count == 0)
+            {
+                await DisplayAlertAsync("Catálogo vazio", "Cadastre pelo menos um produto antes de exportar a planilha.", "OK");
+                return;
+            }
+
+            var fileName = $"produtos-{DateTime.Now:yyyyMMdd-HHmmss}.xlsx";
+            var exportPath = Path.Combine(FileSystem.CacheDirectory, fileName);
+            ProductSpreadsheetService.WriteXlsx(exportPath, products);
+
+            var shell = Shell.Current as AppShell;
+            try
+            {
+                if (shell is not null)
+                    shell.SuppressAutoSignOut = true;
+
+                await Share.Default.RequestAsync(new ShareFileRequest
+                {
+                    Title = "Exportar planilha de produtos",
+                    File = new ShareFile(exportPath)
+                });
+            }
+            finally
+            {
+                if (shell is not null)
+                    shell.SuppressAutoSignOut = false;
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Falha ao exportar planilha de produtos.");
+            await DisplayAlertAsync("Erro ao exportar", "Não foi possível gerar ou compartilhar a planilha de produtos.", "OK");
+        }
+    }
+
+    private async void OnImportExcelClicked(object? sender, EventArgs e)
+    {
+        var shell = Shell.Current as AppShell;
+        FileResult? pickedFile;
+        try
+        {
+            if (shell is not null)
+                shell.SuppressAutoSignOut = true;
+
+            var fileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
+            {
+                [DevicePlatform.WinUI] = [".xlsx", ".csv"],
+                [DevicePlatform.Android] = [
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "text/csv",
+                    "text/comma-separated-values",
+                    "application/csv",
+                    "application/vnd.ms-excel"
+                ],
+                [DevicePlatform.iOS] = ["org.openxmlformats.spreadsheetml.sheet", "public.comma-separated-values-text"],
+                [DevicePlatform.MacCatalyst] = ["org.openxmlformats.spreadsheetml.sheet", "public.comma-separated-values-text"]
+            });
+
+            pickedFile = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Selecione a planilha de produtos (.xlsx ou .csv)",
+                FileTypes = fileTypes
+            });
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Falha ao selecionar planilha de produtos.");
+            await DisplayAlertAsync("Erro ao abrir arquivo", "Não foi possível abrir o seletor de arquivos.", "OK");
+            return;
+        }
+        finally
+        {
+            if (shell is not null)
+                shell.SuppressAutoSignOut = false;
+        }
+
+        if (pickedFile is null)
+            return;
+
+        try
+        {
+            await using var stream = await pickedFile.OpenReadAsync();
+            var items = ProductSpreadsheetService.ReadProducts(stream, pickedFile.FileName);
+            var (created, updated) = await _commerceService.ImportProductsAsync(items);
+            await LoadProductsAsync();
+            await DisplayAlertAsync(
+                "Planilha importada",
+                $"Importação concluída com sucesso!\nNovos produtos: {created}\nProdutos atualizados: {updated}",
+                "OK");
+        }
+        catch (ArgumentException exception)
+        {
+            await DisplayAlertAsync("Planilha inválida", exception.Message, "OK");
+        }
+        catch (InvalidOperationException exception)
+        {
+            await DisplayAlertAsync("Não foi possível importar", exception.Message, "OK");
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Falha ao importar planilha de produtos.");
+            await DisplayAlertAsync(
+                "Erro ao importar planilha",
+                "Verifique se o arquivo é uma planilha Excel (.xlsx) ou CSV (.csv) com as colunas: Nome, Código, Categoria, Preço e Estoque.",
+                "OK");
+        }
+    }
 }

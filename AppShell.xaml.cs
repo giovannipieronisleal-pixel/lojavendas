@@ -1,4 +1,4 @@
-﻿using lojavendas.Models;
+using lojavendas.Models;
 using lojavendas.Pages;
 using lojavendas.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +15,11 @@ namespace lojavendas
         private bool _dailyBackupStarted;
 
         public EmployeeRecord? CurrentEmployee => _authenticationService.CurrentEmployee;
+
+        /// <summary>
+        /// Evita encerrar a sessão quando o sistema abre janelas nativas temporárias (ex.: escolher planilha ou compartilhar).
+        /// </summary>
+        public bool SuppressAutoSignOut { get; set; }
 
         public AppShell(
             MainPage mainPage,
