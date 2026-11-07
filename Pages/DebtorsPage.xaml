@@ -45,7 +45,7 @@
                             <Label Text="Nenhum cliente encontrado" FontFamily="Inter" FontSize="15" TextColor="#242B28" HorizontalTextAlignment="Center" />
                             <Label Text="As vendas a prazo ficam agrupadas aqui pelo nome do cliente." FontFamily="Inter" FontSize="13" TextColor="#727871" HorizontalTextAlignment="Center" />
                         </VerticalStackLayout>
-                        <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding Customers}">
+                        <VerticalStackLayout x:Name="CustomersListContainer" Spacing="0">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="models:CustomerAccount">
                                     <VerticalStackLayout Padding="16,14" Spacing="12">

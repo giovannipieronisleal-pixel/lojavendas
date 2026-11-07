@@ -10,12 +10,18 @@ public sealed class LocalAuthenticationService : ILocalAuthenticationService
     private readonly SQLiteAsyncConnection _database;
     private readonly SemaphoreSlim _initializationLock = new(1, 1);
     private bool _isInitialized;
+    private int _dataVersion = 1;
 
     public EmployeeRecord? CurrentEmployee { get; private set; }
+    public int DataVersion => Volatile.Read(ref _dataVersion);
 
     public LocalAuthenticationService()
+        : this(Path.Combine(FileSystem.AppDataDirectory, "lojavendas.db3"))
     {
-        var databasePath = Path.Combine(FileSystem.AppDataDirectory, "lojavendas.db3");
+    }
+
+    internal LocalAuthenticationService(string databasePath)
+    {
         _database = new SQLiteAsyncConnection(databasePath);
     }
 
@@ -84,6 +90,7 @@ public sealed class LocalAuthenticationService : ILocalAuthenticationService
             connection.Insert(account);
             connection.Insert(employee);
         });
+        Interlocked.Increment(ref _dataVersion);
     }
 
     public async Task UpdateEmployeeAsync(EmployeeInput input)
@@ -133,6 +140,7 @@ public sealed class LocalAuthenticationService : ILocalAuthenticationService
             if (CurrentEmployee?.Username == employee.Username)
                 CurrentEmployee = employee;
         });
+        Interlocked.Increment(ref _dataVersion);
     }
 
     private static void ValidateEmployee(EmployeeInput input, bool requirePassword)
@@ -194,6 +202,8 @@ public sealed class LocalAuthenticationService : ILocalAuthenticationService
                 return;
 
             SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_e_sqlite3());
+            await _database.ExecuteScalarAsync<string>("PRAGMA journal_mode=WAL;");
+            await _database.ExecuteAsync("PRAGMA synchronous=NORMAL;");
             await _database.CreateTableAsync<UserAccount>();
             await _database.CreateTableAsync<EmployeeRecord>();
 

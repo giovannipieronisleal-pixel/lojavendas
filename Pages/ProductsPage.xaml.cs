@@ -9,23 +9,24 @@ public partial class ProductsPage : ContentPage
 {
     private readonly CommerceService _commerceService;
     private readonly ILogger<ProductsPage> _logger;
-    private readonly ObservableCollection<ProductRecord> _products = [];
     private IReadOnlyList<ProductRecord> _allProducts = [];
+    private int _loadedVersion = -1;
 
     public ProductsPage(CommerceService commerceService, ILogger<ProductsPage> logger)
     {
         InitializeComponent();
         _commerceService = commerceService;
         _logger = logger;
-        Products = _products;
         BindingContext = this;
     }
-
-    public ObservableCollection<ProductRecord> Products { get; }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (_loadedVersion == _commerceService.DataVersion)
+            return;
+
+        await Task.Yield();
         await LoadProductsAsync();
     }
 
@@ -34,11 +35,18 @@ public partial class ProductsPage : ContentPage
         try
         {
             _allProducts = await _commerceService.GetProductsAsync();
+            _loadedVersion = _commerceService.DataVersion;
 
             ProductCountLabel.Text = _allProducts.Count.ToString();
-            StockCountLabel.Text = _allProducts.Sum(product => product.Stock).ToString();
-            LowStockCountLabel.Text = _allProducts.Count(product => product.Stock is > 0 and < 10).ToString();
-            OutOfStockCountLabel.Text = _allProducts.Count(product => product.Stock == 0).ToString();
+            var totalUnits = _allProducts.Where(p => !p.IsSoldByWeight).Sum(p => p.StockQuantity);
+            var totalKg = _allProducts.Where(p => p.IsSoldByWeight).Sum(p => p.StockQuantity);
+            StockCountLabel.Text = totalKg > 0
+                ? $"{totalUnits:0} un. · {ProductUnits.FormatQuantity(totalKg, isKilogram: true)}"
+                : $"{totalUnits:0} un.";
+            LowStockCountLabel.Text = _allProducts.Count(product =>
+                product.StockQuantity > 0 &&
+                (product.IsSoldByWeight ? product.StockQuantity < 2m : product.StockQuantity < 10m)).ToString();
+            OutOfStockCountLabel.Text = _allProducts.Count(product => product.StockQuantity <= 0).ToString();
 
             ApplyFilter();
         }
@@ -64,12 +72,9 @@ public partial class ProductsPage : ContentPage
                     product.Category.Contains(query, StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
-        _products.Clear();
-        foreach (var product in filtered)
-            _products.Add(product);
-
-        EmptyStateLayout.IsVisible = _products.Count == 0;
-        ProductListCountLabel.Text = $"Todos os produtos  {_products.Count}";
+        BindableLayout.SetItemsSource(ProductsListContainer, filtered);
+        EmptyStateLayout.IsVisible = filtered.Count == 0;
+        ProductListCountLabel.Text = $"Todos os produtos  {filtered.Count}";
     }
 
     private async void OnNewProductClicked(object? sender, EventArgs e)
@@ -136,28 +141,47 @@ public partial class ProductsPage : ContentPage
         if (sender is not Button { BindingContext: ProductRecord product })
             return;
 
+        var isKg = product.IsSoldByWeight;
+        var promptMessage = isKg
+            ? $"{product.Name}\nEstoque atual: {product.StockText}\nQuantos quilos (kg) chegaram? (ex.: 2,5 ou 0,500)"
+            : $"{product.Name}\nEstoque atual: {product.StockText}\nQuantas unidades chegaram?";
+
         var quantityText = await DisplayPromptAsync(
             "Adicionar ao estoque",
-            $"{product.Name}\nEstoque atual: {product.Stock} un.\nQuantas unidades chegaram?",
+            promptMessage,
             "Adicionar",
             "Cancelar",
-            "Quantidade",
-            maxLength: 6,
+            isKg ? "Ex.: 2,5" : "Quantidade",
+            maxLength: 10,
             keyboard: Keyboard.Numeric);
         if (quantityText is null)
             return;
 
-        if (!int.TryParse(quantityText.Trim(), out var quantity) || quantity <= 0)
+        decimal quantity;
+        if (isKg)
         {
-            await DisplayAlertAsync("Quantidade inválida", "Informe um número inteiro maior que zero.", "OK");
-            return;
+            if (!MoneyParser.TryParse(quantityText, out quantity) || quantity <= 0)
+            {
+                await DisplayAlertAsync("Quantidade inválida", "Informe um peso em quilos maior que zero (ex.: 2,5 ou 0,500).", "OK");
+                return;
+            }
+            quantity = decimal.Round(quantity, 3, MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            if (!int.TryParse(quantityText.Trim(), out var intQuantity) || intQuantity <= 0)
+            {
+                await DisplayAlertAsync("Quantidade inválida", "Informe um número inteiro maior que zero.", "OK");
+                return;
+            }
+            quantity = intQuantity;
         }
 
         try
         {
             var updated = await _commerceService.AddStockAsync(product.Id, quantity);
             await LoadProductsAsync();
-            await DisplayAlertAsync("Estoque atualizado", $"{updated.Name}: agora com {updated.Stock} un.", "OK");
+            await DisplayAlertAsync("Estoque atualizado", $"{updated.Name}: agora com {updated.StockText}", "OK");
         }
         catch (ArgumentException exception)
         {

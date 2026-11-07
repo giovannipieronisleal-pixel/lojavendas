@@ -52,7 +52,7 @@ namespace lojavendas
         {
             _authenticationService.SignOut();
             UpdateWorkspaceAccess();
-            await GoToAsync(AppRoutes.Login);
+            await GoToAsync(AppRoutes.Login, false);
         }
 
         public void UpdateWorkspaceAccess()
@@ -99,9 +99,9 @@ namespace lojavendas
                 try
                 {
                     if (CurrentEmployee is null)
-                        await GoToAsync(AppRoutes.Login);
+                        await GoToAsync(AppRoutes.Login, false);
                     else
-                        await GoToAsync(GetLandingRoute());
+                        await GoToAsync(GetLandingRoute(), false);
                 }
                 finally
                 {

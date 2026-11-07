@@ -56,7 +56,7 @@
                             <Label Text="Equipe de funcionários" FontFamily="Inter" FontSize="13" FontAttributes="Bold" TextColor="#293F35" />
                             <Label x:Name="ListCountLabel" Grid.Column="1" Text="0 funcionários" FontFamily="Inter" FontSize="10" TextColor="#727871" VerticalTextAlignment="Center" />
                         </Grid>
-                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Employees}"
+                        <VerticalStackLayout x:Name="EmployeesListContainer"
                                              BindableLayout.EmptyView="Nenhum funcionário cadastrado."
                                              Spacing="0">
                             <BindableLayout.ItemTemplate>

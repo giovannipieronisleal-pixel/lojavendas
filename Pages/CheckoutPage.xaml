@@ -111,13 +111,13 @@
 
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                                     <VerticalStackLayout Spacing="4">
-                                        <Label Text="Quantidade" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                                        <Label x:Name="QuantityTitleLabel" Text="Quantidade" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
                                         <Border MinimumHeightRequest="44"
                                                 Padding="2,0"
                                                 BackgroundColor="White"
                                                 Stroke="#D7DBD2"
                                                 StrokeShape="RoundRectangle 8">
-                                            <Grid ColumnDefinitions="42,46,42" VerticalOptions="Center">
+                                            <Grid ColumnDefinitions="42,74,42" VerticalOptions="Center">
                                                 <Button Text="−"
                                                         FontSize="20"
                                                         BackgroundColor="Transparent"
@@ -127,15 +127,17 @@
                                                         MinimumHeightRequest="40"
                                                         Clicked="OnDecreaseQuantityClicked"
                                                         SemanticProperties.Description="Diminuir quantidade" />
-                                                <Label x:Name="QuantityLabel"
+                                                <Entry x:Name="QuantityEntry"
                                                        Grid.Column="1"
                                                        Text="1"
+                                                       Keyboard="Numeric"
                                                        FontFamily="Inter"
                                                        FontSize="15"
                                                        FontAttributes="Bold"
                                                        TextColor="#242B28"
                                                        HorizontalTextAlignment="Center"
-                                                       VerticalTextAlignment="Center" />
+                                                       VerticalOptions="Center"
+                                                       TextChanged="OnQuantityEntryTextChanged" />
                                                 <Button Grid.Column="2"
                                                         Text="+"
                                                         FontSize="18"
@@ -184,7 +186,7 @@
                                                         <Label Text="{Binding Product.Name}" FontFamily="Inter" FontSize="14" TextColor="#242B28" LineBreakMode="TailTruncation" />
                                                         <Label Text="{Binding Product.Code}" FontFamily="Inter" FontSize="11" TextColor="#727871" />
                                                     </VerticalStackLayout>
-                                                    <Label Grid.Column="1" Text="{Binding Quantity, StringFormat='{0}x'}" FontFamily="Inter" FontSize="13" TextColor="#242B28" VerticalTextAlignment="Center" />
+                                                    <Label Grid.Column="1" Text="{Binding QuantityText}" FontFamily="Inter" FontSize="13" TextColor="#242B28" VerticalTextAlignment="Center" />
                                                     <Label Grid.Column="2" Text="{Binding SubtotalText}" FontFamily="Inter" FontSize="14" FontAttributes="Bold" TextColor="#242B28" VerticalTextAlignment="Center" />
                                                     <Button Grid.Column="3"
                                                             Text="✕"

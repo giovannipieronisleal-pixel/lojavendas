@@ -99,6 +99,11 @@ public partial class WorkspaceLayoutView : ContentView
     {
         MobileDrawerOverlay.IsVisible = false;
         UpdateProfile();
+        if (BodyHost is not null)
+        {
+            BodyHost.Opacity = 0.88;
+            _ = BodyHost.FadeToAsync(1, 110, Easing.CubicOut);
+        }
     }
 
     private void OnLayoutSizeChanged(object? sender, EventArgs e) =>

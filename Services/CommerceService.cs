@@ -10,13 +10,25 @@ public sealed class CommerceService
     private readonly SQLiteAsyncConnection _database;
     private readonly SemaphoreSlim _initializationLock = new(1, 1);
     private readonly SemaphoreSlim _backupLock = new(1, 1);
+    private readonly string _backupDirectory;
     private bool _isInitialized;
-    private string DatabasePath => Path.Combine(FileSystem.AppDataDirectory, "lojavendas.db3");
-    private string BackupDirectory => Path.Combine(FileSystem.AppDataDirectory, "Backups");
+    private int _dataVersion = 1;
+
+    public int DataVersion => Volatile.Read(ref _dataVersion);
+
+    private string BackupDirectory => _backupDirectory;
 
     public CommerceService()
+        : this(
+            Path.Combine(FileSystem.AppDataDirectory, "lojavendas.db3"),
+            Path.Combine(FileSystem.AppDataDirectory, "Backups"))
     {
-        _database = new SQLiteAsyncConnection(DatabasePath);
+    }
+
+    internal CommerceService(string databasePath, string backupDirectory)
+    {
+        _database = new SQLiteAsyncConnection(databasePath);
+        _backupDirectory = backupDirectory;
     }
 
     public async Task<IReadOnlyList<ProductRecord>> GetProductsAsync(bool availableOnly = false)
@@ -24,7 +36,7 @@ public sealed class CommerceService
         await EnsureInitializedAsync();
         var query = _database.Table<ProductRecord>();
         if (availableOnly)
-            query = query.Where(product => product.Stock > 0);
+            query = query.Where(product => product.StockInGrams > 0 || product.Stock > 0);
 
         return await query.OrderBy(product => product.Name).ToListAsync();
     }
@@ -39,13 +51,15 @@ public sealed class CommerceService
             Name = input.Name.Trim(),
             Code = input.Code.Trim(),
             Category = input.Category.Trim(),
+            SaleUnit = ProductUnits.Normalize(input.SaleUnit),
             Price = input.Price,
-            Stock = input.Stock
+            StockQuantity = input.Stock
         };
 
         try
         {
             await _database.InsertAsync(product);
+            Interlocked.Increment(ref _dataVersion);
         }
         catch (SQLiteException exception) when (exception.Result == SQLite3.Result.Constraint)
         {
@@ -64,12 +78,14 @@ public sealed class CommerceService
         product.Name = input.Name.Trim();
         product.Code = input.Code.Trim();
         product.Category = input.Category.Trim();
+        product.SaleUnit = ProductUnits.Normalize(input.SaleUnit);
         product.Price = input.Price;
-        product.Stock = input.Stock;
+        product.StockQuantity = input.Stock;
 
         try
         {
             await _database.UpdateAsync(product);
+            Interlocked.Increment(ref _dataVersion);
         }
         catch (SQLiteException exception) when (exception.Result == SQLite3.Result.Constraint)
         {
@@ -77,7 +93,7 @@ public sealed class CommerceService
         }
     }
 
-    public async Task<ProductRecord> AddStockAsync(int productId, int quantity)
+    public async Task<ProductRecord> AddStockAsync(int productId, decimal quantity)
     {
         await EnsureInitializedAsync();
         if (quantity <= 0)
@@ -88,11 +104,15 @@ public sealed class CommerceService
         {
             var product = connection.Find<ProductRecord>(productId)
                 ?? throw new InvalidOperationException("O produto não foi encontrado.");
-            product.Stock = checked(product.Stock + quantity);
+            if (!product.IsSoldByWeight && quantity % 1m != 0m)
+                throw new ArgumentException("Produtos vendidos por unidade só aceitam quantidades inteiras.");
+
+            product.StockQuantity = checked(product.StockQuantity + quantity);
             connection.Update(product);
             updated = product;
         });
 
+        Interlocked.Increment(ref _dataVersion);
         return updated!;
     }
 
@@ -124,8 +144,9 @@ public sealed class CommerceService
                 {
                     existing.Name = input.Name.Trim();
                     existing.Category = input.Category.Trim();
+                    existing.SaleUnit = ProductUnits.Normalize(input.SaleUnit);
                     existing.Price = input.Price;
-                    existing.Stock = checked(existing.Stock + input.Stock);
+                    existing.StockQuantity = checked(existing.StockQuantity + input.Stock);
                     connection.Update(existing);
                     updated++;
                 }
@@ -136,8 +157,9 @@ public sealed class CommerceService
                         Name = input.Name.Trim(),
                         Code = code,
                         Category = input.Category.Trim(),
+                        SaleUnit = ProductUnits.Normalize(input.SaleUnit),
                         Price = input.Price,
-                        Stock = input.Stock
+                        StockQuantity = input.Stock
                     };
                     connection.Insert(product);
                     existingByCode[code] = product;
@@ -146,6 +168,7 @@ public sealed class CommerceService
             }
         });
 
+        Interlocked.Increment(ref _dataVersion);
         return (created, updated);
     }
 
@@ -252,6 +275,7 @@ public sealed class CommerceService
             }
         });
 
+        Interlocked.Increment(ref _dataVersion);
         return createdPayments;
     }
 
@@ -401,6 +425,7 @@ public sealed class CommerceService
             connection.Update(sale);
         });
 
+        Interlocked.Increment(ref _dataVersion);
         return createdPayment!;
     }
 
@@ -424,20 +449,26 @@ public sealed class CommerceService
 
                 var product = connection.Find<ProductRecord>(requestedItem.ProductId)
                     ?? throw new InvalidOperationException("Um produto da venda não foi encontrado.");
-                if (product.Stock < requestedItem.Quantity)
-                    throw new InvalidOperationException($"Estoque insuficiente para {product.Name}.");
+                if (!product.IsSoldByWeight && requestedItem.Quantity % 1m != 0m)
+                    throw new ArgumentException($"O produto {product.Name} é vendido por unidade e requer quantidade inteira.");
+                if (product.StockQuantity < requestedItem.Quantity)
+                    throw new InvalidOperationException($"Estoque insuficiente para {product.Name} (disponível: {product.StockText}).");
 
-                var subtotal = product.Price * requestedItem.Quantity;
+                var subtotal = decimal.Round(product.Price * requestedItem.Quantity, 2, MidpointRounding.AwayFromZero);
+                if (subtotal <= 0)
+                    throw new ArgumentException($"A quantidade de {product.Name} resulta em um valor menor que R$ 0,01.");
+
                 total += subtotal;
-                product.Stock -= requestedItem.Quantity;
+                product.StockQuantity -= requestedItem.Quantity;
                 connection.Update(product);
 
                 itemsToInsert.Add(new SaleItemRecord
                 {
                     ProductId = product.Id,
                     ProductName = product.Name,
+                    SaleUnit = ProductUnits.Normalize(product.SaleUnit),
                     UnitPrice = product.Price,
-                    Quantity = requestedItem.Quantity,
+                    QuantityDecimal = requestedItem.Quantity,
                     Subtotal = subtotal
                 });
             }
@@ -485,6 +516,7 @@ public sealed class CommerceService
             }
         });
 
+        Interlocked.Increment(ref _dataVersion);
         return createdSale!;
     }
 
@@ -521,6 +553,8 @@ public sealed class CommerceService
             throw new ArgumentException("O preço deve ser maior que zero.");
         if (input.Stock < 0)
             throw new ArgumentException("O estoque não pode ser negativo.");
+        if (!ProductUnits.IsKilogram(input.SaleUnit) && input.Stock % 1m != 0m)
+            throw new ArgumentException("Produtos vendidos por unidade devem ter estoque em número inteiro.");
     }
 
     private async Task CreateDatabaseSnapshotAsync(string destinationPath)
@@ -554,10 +588,18 @@ public sealed class CommerceService
                 return;
 
             SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_e_sqlite3());
+            await _database.ExecuteScalarAsync<string>("PRAGMA journal_mode=WAL;");
+            await _database.ExecuteAsync("PRAGMA synchronous=NORMAL;");
             await _database.CreateTableAsync<ProductRecord>();
             await _database.CreateTableAsync<SaleRecord>();
             await _database.CreateTableAsync<SalePaymentRecord>();
             await _database.CreateTableAsync<SaleItemRecord>();
+
+            // Migra registros criados antes do suporte a venda por quilo (Stock -> StockInGrams).
+            await _database.ExecuteAsync("UPDATE Products SET StockInGrams = Stock * 1000 WHERE StockInGrams = 0 AND Stock > 0");
+            await _database.ExecuteAsync("UPDATE Products SET SaleUnit = 'un' WHERE SaleUnit IS NULL OR SaleUnit = ''");
+            await _database.ExecuteAsync("UPDATE SaleItems SET QuantityInGrams = Quantity * 1000 WHERE QuantityInGrams = 0 AND Quantity > 0");
+            await _database.ExecuteAsync("UPDATE SaleItems SET SaleUnit = 'un' WHERE SaleUnit IS NULL OR SaleUnit = ''");
             _isInitialized = true;
         }
         finally

@@ -112,9 +112,6 @@
                         <VerticalStackLayout Spacing="12">
                             <Label Text="Produtos mais vendidos" FontFamily="Inter" FontSize="18" TextColor="#242B28" />
                             <VerticalStackLayout x:Name="TopProductsList" Spacing="10">
-                                <VerticalStackLayout.BindableLayout.ItemsSource>
-                                    <Binding Path="TopProducts" />
-                                </VerticalStackLayout.BindableLayout.ItemsSource>
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="pages:AnalyticsProductRow">
                                         <VerticalStackLayout Spacing="4">
@@ -143,9 +140,6 @@
                                           MinimumHeightRequest="200"
                                           SizeChanged="OnPaymentChartSizeChanged" />
                             <VerticalStackLayout x:Name="PaymentMethodsList" Spacing="6">
-                                <VerticalStackLayout.BindableLayout.ItemsSource>
-                                    <Binding Path="PaymentMethods" />
-                                </VerticalStackLayout.BindableLayout.ItemsSource>
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="pages:AnalyticsPaymentRow">
                                         <Grid ColumnDefinitions="*,Auto">
@@ -168,9 +162,6 @@
                             <Label Grid.Column="2" Text="Valor vendido" FontFamily="Inter" FontSize="13" TextColor="#727871" />
                         </Grid>
                         <VerticalStackLayout x:Name="SellerPerformanceList" Spacing="8">
-                            <VerticalStackLayout.BindableLayout.ItemsSource>
-                                <Binding Path="SellerPerformance" />
-                            </VerticalStackLayout.BindableLayout.ItemsSource>
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="pages:AnalyticsSellerRow">
                                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">

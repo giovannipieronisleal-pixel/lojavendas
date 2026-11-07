@@ -31,9 +31,6 @@ public partial class AnalyticsPage : ContentPage
 {
     private readonly CommerceService _commerceService;
     private readonly ILogger<AnalyticsPage> _logger;
-    private readonly ObservableCollection<AnalyticsProductRow> _topProducts = [];
-    private readonly ObservableCollection<AnalyticsPaymentRow> _paymentMethods = [];
-    private readonly ObservableCollection<AnalyticsSellerRow> _sellerPerformance = [];
     private IReadOnlyList<SaleRecord> _sales = [];
     private IReadOnlyList<SaleItemRecord> _saleItems = [];
     private IReadOnlyList<SalePaymentRecord> _payments = [];
@@ -42,15 +39,13 @@ public partial class AnalyticsPage : ContentPage
     private IReadOnlyList<SaleRecord> _chartPeriodSales = [];
     private IReadOnlyList<SalePaymentRecord> _chartDebtPayments = [];
     private bool _isUpdatingFilters;
+    private int _loadedVersion = -1;
 
     public AnalyticsPage(CommerceService commerceService, ILogger<AnalyticsPage> logger)
     {
         InitializeComponent();
         _commerceService = commerceService;
         _logger = logger;
-        TopProducts = _topProducts;
-        PaymentMethods = _paymentMethods;
-        SellerPerformance = _sellerPerformance;
         BindingContext = this;
 
         var today = DateTime.Today;
@@ -62,13 +57,12 @@ public partial class AnalyticsPage : ContentPage
         _isUpdatingFilters = false;
     }
 
-    public ObservableCollection<AnalyticsProductRow> TopProducts { get; }
-    public ObservableCollection<AnalyticsPaymentRow> PaymentMethods { get; }
-    public ObservableCollection<AnalyticsSellerRow> SellerPerformance { get; }
-
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (_loadedVersion == _commerceService.DataVersion)
+            return;
+
         await Task.Yield();
         await LoadAnalyticsAsync();
         await RefreshBackupStatusAsync();
@@ -79,6 +73,7 @@ public partial class AnalyticsPage : ContentPage
         try
         {
             var data = await _commerceService.GetAnalyticsDataAsync();
+            _loadedVersion = _commerceService.DataVersion;
             _sales = data.Sales;
             _saleItems = data.Items;
             _payments = data.Payments;
@@ -132,9 +127,9 @@ public partial class AnalyticsPage : ContentPage
             OutstandingDebtLabel.Text = FormatCurrency(0);
             OutstandingDebtCountLabel.Text = "0 vendas pendentes";
             UpdatedAtLabel.Text = $"Atualizado em {DateTime.Now:dd/MM/yyyy HH:mm}";
-            _topProducts.Clear();
-            _paymentMethods.Clear();
-            _sellerPerformance.Clear();
+            BindableLayout.SetItemsSource(TopProductsList, Array.Empty<AnalyticsProductRow>());
+            BindableLayout.SetItemsSource(PaymentMethodsList, Array.Empty<AnalyticsPaymentRow>());
+            BindableLayout.SetItemsSource(SellerPerformanceList, Array.Empty<AnalyticsSellerRow>());
             return;
         }
 
@@ -255,29 +250,29 @@ public partial class AnalyticsPage : ContentPage
 
     private void UpdateTopProducts(HashSet<int> periodSaleIds)
     {
-        _topProducts.Clear();
         var bestSellers = _saleItems
             .Where(item => periodSaleIds.Contains(item.SaleId))
             .GroupBy(item => item.ProductName)
             .Select(group => new
             {
                 Name = group.Key,
-                Quantity = group.Sum(item => item.Quantity)
+                IsSoldByWeight = group.Any(item => item.IsSoldByWeight),
+                Quantity = group.Sum(item => item.QuantityDecimal)
             })
             .OrderByDescending(item => item.Quantity)
             .Take(5)
             .ToList();
-        var maxQuantity = bestSellers.Count == 0 ? 1 : bestSellers[0].Quantity;
+        var maxQuantity = bestSellers.Count == 0 || bestSellers[0].Quantity <= 0 ? 1m : bestSellers[0].Quantity;
 
-        foreach (var item in bestSellers)
-        {
-            _topProducts.Add(new AnalyticsProductRow
+        var rows = bestSellers
+            .Select(item => new AnalyticsProductRow
             {
                 Name = item.Name,
-                QuantityText = $"{item.Quantity} un.",
-                Share = (double)item.Quantity / maxQuantity
-            });
-        }
+                QuantityText = ProductUnits.FormatQuantity(item.Quantity, item.IsSoldByWeight),
+                Share = (double)(item.Quantity / maxQuantity)
+            })
+            .ToList();
+        BindableLayout.SetItemsSource(TopProductsList, rows);
     }
 
     private void UpdatePaymentMethods(
@@ -285,15 +280,15 @@ public partial class AnalyticsPage : ContentPage
         IReadOnlyList<SalePaymentRecord> debtPayments)
     {
         var amountsByMethod = GetAmountsByMethod(periodSales, debtPayments);
-        _paymentMethods.Clear();
-        foreach (var item in amountsByMethod.OrderByDescending(item => item.Value))
-        {
-            _paymentMethods.Add(new AnalyticsPaymentRow
+        var rows = amountsByMethod
+            .OrderByDescending(item => item.Value)
+            .Select(item => new AnalyticsPaymentRow
             {
                 Name = item.Key,
                 AmountText = FormatCurrency(item.Value)
-            });
-        }
+            })
+            .ToList();
+        BindableLayout.SetItemsSource(PaymentMethodsList, rows);
     }
 
     private static Dictionary<string, decimal> GetAmountsByMethod(
@@ -315,8 +310,7 @@ public partial class AnalyticsPage : ContentPage
 
     private void UpdateSellerPerformance(IReadOnlyList<SaleRecord> periodSales)
     {
-        _sellerPerformance.Clear();
-        var sellers = periodSales
+        var rows = periodSales
             .GroupBy(sale => sale.SellerName)
             .Select(group => new
             {
@@ -325,17 +319,15 @@ public partial class AnalyticsPage : ContentPage
                 Revenue = group.Sum(sale => sale.Total)
             })
             .OrderByDescending(item => item.Revenue)
-            .Take(10);
-
-        foreach (var seller in sellers)
-        {
-            _sellerPerformance.Add(new AnalyticsSellerRow
+            .Take(10)
+            .Select(seller => new AnalyticsSellerRow
             {
                 Name = string.IsNullOrWhiteSpace(seller.Name) ? "Não informado" : seller.Name,
                 SalesCount = seller.Count,
                 RevenueText = FormatCurrency(seller.Revenue)
-            });
-        }
+            })
+            .ToList();
+        BindableLayout.SetItemsSource(SellerPerformanceList, rows);
     }
 
     private void RenderEmptyCharts()
@@ -358,7 +350,8 @@ public partial class AnalyticsPage : ContentPage
     {
         try
         {
-            var backupPath = await _commerceService.CreateDailyBackupIfDueAsync();
+            var backupPath = _commerceService.GetLatestBackupPath()
+                             ?? await _commerceService.CreateDailyBackupIfDueAsync();
             if (backupPath is null || !File.Exists(backupPath))
             {
                 BackupStatusLabel.Text = "Nenhum backup disponível.";
@@ -370,8 +363,8 @@ public partial class AnalyticsPage : ContentPage
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "Falha ao criar o backup diário local do banco.");
-            BackupStatusLabel.Text = "Não foi possível criar o backup diário. Tente novamente.";
+            _logger.LogError(exception, "Falha ao consultar ou criar o backup diário local do banco.");
+            BackupStatusLabel.Text = "Não foi possível verificar o backup diário. Tente novamente.";
         }
     }
 

@@ -88,7 +88,7 @@ public partial class SidebarView : ContentView
     private async Task NavigateAsync(string route)
     {
         ItemSelected?.Invoke(this, EventArgs.Empty);
-        await Shell.Current.GoToAsync(route);
+        await Shell.Current.GoToAsync(route, false);
     }
 
     private async void OnEmployeesClicked(object? sender, EventArgs e) =>

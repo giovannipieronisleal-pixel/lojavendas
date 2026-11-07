@@ -11,20 +11,25 @@ namespace lojavendas.Pages;
 public sealed class CartLine : INotifyPropertyChanged
 {
     public ProductRecord Product { get; }
-    public int Quantity { get; private set; }
-    public string SubtotalText => (Product.Price * Quantity)
-        .ToString("C", CultureInfo.GetCultureInfo("pt-BR"));
+    public decimal Quantity { get; private set; }
+    public decimal Subtotal => decimal.Round(Product.Price * Quantity, 2, MidpointRounding.AwayFromZero);
+    public string SubtotalText => Subtotal.ToString("C", CultureInfo.GetCultureInfo("pt-BR"));
+    public string QuantityText => Product.IsSoldByWeight
+        ? ProductUnits.FormatQuantity(Quantity, isKilogram: true)
+        : $"{Quantity:0}x";
 
-    public CartLine(ProductRecord product, int quantity)
+    public CartLine(ProductRecord product, decimal quantity)
     {
         Product = product;
         Quantity = quantity;
     }
 
-    public void AddQuantity(int quantity)
+    public void AddQuantity(decimal quantity)
     {
         Quantity += quantity;
         OnPropertyChanged(nameof(Quantity));
+        OnPropertyChanged(nameof(QuantityText));
+        OnPropertyChanged(nameof(Subtotal));
         OnPropertyChanged(nameof(SubtotalText));
     }
 
@@ -43,10 +48,12 @@ public partial class CheckoutPage : ContentPage
     private readonly ObservableCollection<ProductRecord> _searchResults = [];
     private readonly List<ProductRecord> _availableProducts = [];
     private ProductRecord? _selectedProduct;
-    private int _quantity = 1;
+    private decimal _quantity = 1m;
     private string _paymentMethod = "Dinheiro";
     private bool _isUpdatingSearchText;
+    private bool _isUpdatingQuantityText;
     private string? _lastOperatorUsername;
+    private int _loadedProductsVersion = -1;
 
     public CheckoutPage(
         CommerceService commerceService,
@@ -74,7 +81,7 @@ public partial class CheckoutPage : ContentPage
         var employee = _authenticationService.CurrentEmployee;
         if (employee is null || !employee.IsActive)
         {
-            await Shell.Current.GoToAsync(AppRoutes.Login);
+            await Shell.Current.GoToAsync(AppRoutes.Login, false);
             return;
         }
 
@@ -91,11 +98,13 @@ public partial class CheckoutPage : ContentPage
         DebtorsTabButton.IsVisible = !isSeller;
         SellerLabel.Text = employee.Name;
 
+        if (_loadedProductsVersion == _commerceService.DataVersion)
+            return;
+
+        await Task.Yield();
         try
         {
-            _availableProducts.Clear();
-            _availableProducts.AddRange(await _commerceService.GetProductsAsync(availableOnly: true));
-            FilterProducts(ProductSearchEntry.Text);
+            await RefreshProductsAsync();
         }
         catch (Exception exception)
         {
@@ -104,15 +113,15 @@ public partial class CheckoutPage : ContentPage
         }
     }
 
-    private decimal Total => _cart.Sum(line => line.Product.Price * line.Quantity);
+    private decimal Total => _cart.Sum(line => line.Subtotal);
     private string FormatCurrency(decimal value) =>
         value.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
 
     private async void OnBackToSalesClicked(object? sender, EventArgs e) =>
-        await Shell.Current.GoToAsync(AppRoutes.Sales);
+        await Shell.Current.GoToAsync(AppRoutes.Sales, false);
 
     private async void OnDebtorsClicked(object? sender, EventArgs e) =>
-        await Shell.Current.GoToAsync(AppRoutes.Debtors);
+        await Shell.Current.GoToAsync(AppRoutes.Debtors, false);
 
     private void OnProductSearchTextChanged(object? sender, TextChangedEventArgs e)
     {
@@ -120,8 +129,8 @@ public partial class CheckoutPage : ContentPage
             return;
 
         _selectedProduct = null;
-        _quantity = 1;
-        QuantityLabel.Text = _quantity.ToString();
+        SetQuantityValue(1m, isKilogram: false);
+        QuantityTitleLabel.Text = "Quantidade";
         FilterProducts(e.NewTextValue);
     }
 
@@ -180,8 +189,9 @@ public partial class CheckoutPage : ContentPage
     private void SelectProduct(ProductRecord product)
     {
         _selectedProduct = product;
-        _quantity = 1;
-        QuantityLabel.Text = _quantity.ToString();
+        QuantityTitleLabel.Text = product.IsSoldByWeight ? "Peso (kg)" : "Quantidade";
+        var initialQty = product.IsSoldByWeight ? Math.Min(1m, product.StockQuantity) : 1m;
+        SetQuantityValue(initialQty, product.IsSoldByWeight);
         _isUpdatingSearchText = true;
         ProductSearchEntry.Text = $"{product.Name} · {product.Code}";
         _isUpdatingSearchText = false;
@@ -191,25 +201,58 @@ public partial class CheckoutPage : ContentPage
         DismissKeyboard();
     }
 
-    private void OnDecreaseQuantityClicked(object? sender, EventArgs e)
+    private void SetQuantityValue(decimal value, bool isKilogram)
     {
-        if (_quantity <= 1)
+        _quantity = isKilogram
+            ? decimal.Round(value, 3, MidpointRounding.AwayFromZero)
+            : decimal.Round(value, 0, MidpointRounding.AwayFromZero);
+        _isUpdatingQuantityText = true;
+        QuantityEntry.Text = ProductUnits.FormatNumber(_quantity, isKilogram);
+        _isUpdatingQuantityText = false;
+    }
+
+    private void OnQuantityEntryTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (_isUpdatingQuantityText)
             return;
 
-        _quantity--;
-        QuantityLabel.Text = _quantity.ToString();
+        var isKg = _selectedProduct?.IsSoldByWeight == true;
+        if (isKg)
+        {
+            if (MoneyParser.TryParse(e.NewTextValue, out var parsed) && parsed > 0)
+                _quantity = decimal.Round(parsed, 3, MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            if (int.TryParse(e.NewTextValue?.Trim(), out var parsedInt) && parsedInt > 0)
+                _quantity = parsedInt;
+        }
+    }
+
+    private void OnDecreaseQuantityClicked(object? sender, EventArgs e)
+    {
+        var isKg = _selectedProduct?.IsSoldByWeight == true;
+        var step = isKg ? 0.100m : 1m;
+        var min = isKg ? 0.050m : 1m;
+        if (_quantity <= min)
+            return;
+
+        var next = Math.Max(min, _quantity - step);
+        SetQuantityValue(next, isKg);
     }
 
     private void OnIncreaseQuantityClicked(object? sender, EventArgs e)
     {
-        if (_selectedProduct is not null && _quantity >= _selectedProduct.Stock)
+        var isKg = _selectedProduct?.IsSoldByWeight == true;
+        var step = isKg ? 0.100m : 1m;
+
+        if (_selectedProduct is not null && _quantity + step > _selectedProduct.StockQuantity)
         {
-            ShowCheckoutError($"Estoque disponível de {_selectedProduct.Name}: {_selectedProduct.Stock} unidade(s).");
+            ShowCheckoutError($"Estoque disponível de {_selectedProduct.Name}: {_selectedProduct.StockText}.");
             return;
         }
 
-        _quantity++;
-        QuantityLabel.Text = _quantity.ToString();
+        SetQuantityValue(_quantity + step, isKg);
         CheckoutErrorLabel.IsVisible = false;
     }
 
@@ -222,10 +265,35 @@ public partial class CheckoutPage : ContentPage
             return;
         }
 
-        var currentQuantity = _cart.FirstOrDefault(line => line.Product.Id == product.Id)?.Quantity ?? 0;
-        if (currentQuantity + _quantity > product.Stock)
+        if (product.IsSoldByWeight)
         {
-            ShowCheckoutError($"Estoque disponível de {product.Name}: {product.Stock} unidade(s).");
+            if (!MoneyParser.TryParse(QuantityEntry.Text, out var parsedKg) || parsedKg <= 0)
+            {
+                ShowCheckoutError("Informe um peso válido em quilos (ex.: 0,350 ou 1,5).");
+                return;
+            }
+            _quantity = decimal.Round(parsedKg, 3, MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            if (!int.TryParse(QuantityEntry.Text?.Trim(), out var parsedUnits) || parsedUnits <= 0)
+            {
+                ShowCheckoutError("Informe uma quantidade inteira válida.");
+                return;
+            }
+            _quantity = parsedUnits;
+        }
+
+        var currentQuantity = _cart.FirstOrDefault(line => line.Product.Id == product.Id)?.Quantity ?? 0m;
+        if (currentQuantity + _quantity > product.StockQuantity)
+        {
+            ShowCheckoutError($"Estoque disponível de {product.Name}: {product.StockText}.");
+            return;
+        }
+
+        if (decimal.Round(product.Price * _quantity, 2, MidpointRounding.AwayFromZero) <= 0)
+        {
+            ShowCheckoutError("A quantidade informada resulta em um valor menor que R$ 0,01.");
             return;
         }
 
@@ -236,8 +304,8 @@ public partial class CheckoutPage : ContentPage
             line.AddQuantity(_quantity);
 
         _selectedProduct = null;
-        _quantity = 1;
-        QuantityLabel.Text = "1";
+        QuantityTitleLabel.Text = "Quantidade";
+        SetQuantityValue(1m, isKilogram: false);
         _isUpdatingSearchText = true;
         ProductSearchEntry.Text = string.Empty;
         _isUpdatingSearchText = false;
@@ -377,7 +445,10 @@ public partial class CheckoutPage : ContentPage
             _cart.Clear();
             AmountReceivedEntry.Text = string.Empty;
             await RefreshProductsAsync();
-            await Shell.Current.GoToAsync(AppRoutes.Sales);
+            if (employee.Role != EmployeeRoles.Seller)
+            {
+                await Shell.Current.GoToAsync(AppRoutes.Sales, false);
+            }
         }
         catch (ArgumentException exception)
         {
@@ -438,16 +509,18 @@ public partial class CheckoutPage : ContentPage
 
     private async Task RefreshProductsAsync()
     {
+        var products = await _commerceService.GetProductsAsync(availableOnly: true);
+        _loadedProductsVersion = _commerceService.DataVersion;
         _availableProducts.Clear();
-        _availableProducts.AddRange(await _commerceService.GetProductsAsync(availableOnly: true));
+        _availableProducts.AddRange(products);
         FilterProducts(ProductSearchEntry.Text);
     }
 
     private void UpdateTotals()
     {
-        var quantity = _cart.Sum(line => line.Quantity);
-        EmptyCartLabel.IsVisible = _cart.Count == 0;
-        CartCountLabel.Text = $"{quantity} {(quantity == 1 ? "item" : "itens")}";
+        var count = _cart.Count;
+        EmptyCartLabel.IsVisible = count == 0;
+        CartCountLabel.Text = $"{count} {(count == 1 ? "item" : "itens")}";
         CartSummaryLabel.Text = CartCountLabel.Text;
         TotalLabel.Text = FormatCurrency(Total);
         UpdateChangeDisplay();
@@ -458,6 +531,7 @@ public partial class CheckoutPage : ContentPage
         ProductSearchEntry.IsEnabled = false;
         ProductSearchEntry.IsEnabled = true;
         ProductSearchEntry.Unfocus();
+        QuantityEntry.Unfocus();
         AmountReceivedEntry.Unfocus();
 #if ANDROID
         var activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;

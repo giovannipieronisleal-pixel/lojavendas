@@ -9,7 +9,7 @@ public partial class EmployeesPage : ContentPage
 {
     private readonly ILocalAuthenticationService _authenticationService;
     private readonly ILogger<EmployeesPage> _logger;
-    private readonly ObservableCollection<EmployeeRecord> _employees = [];
+    private int _loadedVersion = -1;
 
     public EmployeesPage(
         ILocalAuthenticationService authenticationService,
@@ -18,15 +18,16 @@ public partial class EmployeesPage : ContentPage
         InitializeComponent();
         _authenticationService = authenticationService;
         _logger = logger;
-        Employees = _employees;
         BindingContext = this;
     }
-
-    public ObservableCollection<EmployeeRecord> Employees { get; }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (_loadedVersion == _authenticationService.DataVersion)
+            return;
+
+        await Task.Yield();
         await LoadEmployeesAsync();
     }
 
@@ -35,14 +36,13 @@ public partial class EmployeesPage : ContentPage
         try
         {
             var employees = await _authenticationService.GetEmployeesAsync();
-            _employees.Clear();
-            foreach (var employee in employees)
-                _employees.Add(employee);
+            _loadedVersion = _authenticationService.DataVersion;
+            BindableLayout.SetItemsSource(EmployeesListContainer, employees);
 
-            TotalCountLabel.Text = _employees.Count.ToString();
-            ActiveCountLabel.Text = _employees.Count(employee => employee.IsActive).ToString();
-            InactiveCountLabel.Text = _employees.Count(employee => !employee.IsActive).ToString();
-            ListCountLabel.Text = $"{_employees.Count} funcionários";
+            TotalCountLabel.Text = employees.Count.ToString();
+            ActiveCountLabel.Text = employees.Count(employee => employee.IsActive).ToString();
+            InactiveCountLabel.Text = employees.Count(employee => !employee.IsActive).ToString();
+            ListCountLabel.Text = $"{employees.Count} funcionários";
         }
         catch (Exception exception)
         {

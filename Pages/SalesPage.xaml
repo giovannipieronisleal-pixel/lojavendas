@@ -48,8 +48,8 @@
                 <Border BackgroundColor="White" Stroke="#D7DBD2" StrokeShape="RoundRectangle 10">
                     <VerticalStackLayout Spacing="0">
                         <Label x:Name="SalesListTitle" Text="Vendas registradas  0" Padding="16,16" FontFamily="Inter" FontSize="14" FontAttributes="Bold" TextColor="#293F35" />
-                        <VerticalStackLayout Spacing="0"
-                                             BindableLayout.ItemsSource="{Binding Sales}"
+                        <VerticalStackLayout x:Name="SalesListContainer"
+                                             Spacing="0"
                                              BindableLayout.EmptyView="Nenhuma venda registrada. Inicie uma venda pelo botão acima.">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="models:SaleRecord">

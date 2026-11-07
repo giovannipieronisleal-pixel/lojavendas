@@ -17,7 +17,7 @@ namespace lojavendas
         {
             var window = new Window(_appShell)
             {
-                Title = "Loja Vendas",
+                Title = "Sua Loja",
                 // Tamanho mínimo no Windows para a interface não se desmontar em janelas minúsculas.
                 MinimumWidth = 360,
                 MinimumHeight = 560

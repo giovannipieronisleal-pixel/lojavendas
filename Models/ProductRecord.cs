@@ -1,10 +1,37 @@
+using System.Globalization;
 using SQLite;
 
 namespace lojavendas.Models;
 
+public static class ProductUnits
+{
+    public const string Unit = "un";
+    public const string Kilogram = "kg";
+
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+
+    public static bool IsKilogram(string? saleUnit) =>
+        string.Equals(saleUnit?.Trim(), Kilogram, StringComparison.OrdinalIgnoreCase);
+
+    public static string Normalize(string? saleUnit) =>
+        IsKilogram(saleUnit) ? Kilogram : Unit;
+
+    public static string FormatQuantity(decimal quantity, bool isKilogram) =>
+        isKilogram
+            ? $"{quantity.ToString("0.###", PtBr)} kg"
+            : $"{decimal.Round(quantity, 0, MidpointRounding.AwayFromZero).ToString("0", PtBr)} un.";
+
+    public static string FormatNumber(decimal quantity, bool isKilogram) =>
+        isKilogram
+            ? quantity.ToString("0.###", PtBr)
+            : decimal.Round(quantity, 0, MidpointRounding.AwayFromZero).ToString("0", PtBr);
+}
+
 [Table("Products")]
 public sealed class ProductRecord
 {
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+
     [PrimaryKey, AutoIncrement]
     public int Id { get; set; }
 
@@ -17,8 +44,19 @@ public sealed class ProductRecord
     [MaxLength(80)]
     public string Category { get; set; } = string.Empty;
 
+    [MaxLength(8)]
+    public string SaleUnit { get; set; } = ProductUnits.Unit;
+
     public long PriceInCents { get; set; }
+
+    /// <summary>Coluna legada mantida para compatibilidade com bancos já existentes.</summary>
     public int Stock { get; set; }
+
+    /// <summary>Estoque em milésimos (1 un = 1000; 1,000 kg = 1000 gramas).</summary>
+    public long StockInGrams { get; set; }
+
+    [Ignore]
+    public bool IsSoldByWeight => ProductUnits.IsKilogram(SaleUnit);
 
     [Ignore]
     public decimal Price
@@ -28,13 +66,31 @@ public sealed class ProductRecord
     }
 
     [Ignore]
-    public string PriceText => Price.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
+    public decimal StockQuantity
+    {
+        get => StockInGrams > 0 || Stock == 0 ? StockInGrams / 1000m : Stock;
+        set
+        {
+            var clamped = Math.Max(0m, value);
+            StockInGrams = decimal.ToInt64(decimal.Round(clamped * 1000m, 0, MidpointRounding.AwayFromZero));
+            Stock = (int)decimal.Round(clamped, 0, MidpointRounding.AwayFromZero);
+        }
+    }
 
     [Ignore]
-    public string StockText => $"{Stock} un.";
+    public string PriceText => IsSoldByWeight
+        ? $"{Price.ToString("C", PtBr)}/kg"
+        : Price.ToString("C", PtBr);
 
     [Ignore]
-    public string AvailabilityText => Stock == 0 ? "Sem estoque" : Stock < 10 ? "Estoque baixo" : "Disponível";
+    public string StockText => ProductUnits.FormatQuantity(StockQuantity, IsSoldByWeight);
+
+    [Ignore]
+    public string AvailabilityText => StockQuantity <= 0
+        ? "Sem estoque"
+        : (IsSoldByWeight ? StockQuantity < 2m : StockQuantity < 10m)
+            ? "Estoque baixo"
+            : "Disponível";
 }
 
 public sealed class ProductInput
@@ -42,6 +98,7 @@ public sealed class ProductInput
     public string Name { get; init; } = string.Empty;
     public string Code { get; init; } = string.Empty;
     public string Category { get; init; } = string.Empty;
+    public string SaleUnit { get; init; } = ProductUnits.Unit;
     public decimal Price { get; init; }
-    public int Stock { get; init; }
+    public decimal Stock { get; init; }
 }

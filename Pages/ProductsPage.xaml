@@ -54,16 +54,16 @@
                     </Border>
                     <Border Padding="16" BackgroundColor="White" Stroke="#D7DBD2" StrokeShape="RoundRectangle 10">
                         <VerticalStackLayout Spacing="6">
-                            <Label Text="Unidades em estoque" FontFamily="Inter" FontSize="12" TextColor="#727871" />
-                            <Label x:Name="StockCountLabel" Text="0" FontFamily="Inter" FontSize="24" TextColor="#242B28" />
-                            <Label Text="Somatório do estoque" FontFamily="Inter" FontSize="11" TextColor="#727871" />
+                            <Label Text="Estoque total" FontFamily="Inter" FontSize="12" TextColor="#727871" />
+                            <Label x:Name="StockCountLabel" Text="0" FontFamily="Inter" FontSize="20" TextColor="#242B28" />
+                            <Label Text="Unidades e quilos" FontFamily="Inter" FontSize="11" TextColor="#727871" />
                         </VerticalStackLayout>
                     </Border>
                     <Border Padding="16" BackgroundColor="White" Stroke="#D7DBD2" StrokeShape="RoundRectangle 10">
                         <VerticalStackLayout Spacing="6">
                             <Label Text="Estoque baixo" FontFamily="Inter" FontSize="12" TextColor="#727871" />
                             <Label x:Name="LowStockCountLabel" Text="0" FontFamily="Inter" FontSize="24" TextColor="#242B28" />
-                            <Label Text="Menos de 10 unidades" FontFamily="Inter" FontSize="11" TextColor="#727871" />
+                            <Label Text="&lt; 10 un. ou &lt; 2 kg" FontFamily="Inter" FontSize="11" TextColor="#727871" />
                         </VerticalStackLayout>
                     </Border>
                     <Border Padding="16" BackgroundColor="White" Stroke="#D7DBD2" StrokeShape="RoundRectangle 10">
@@ -91,7 +91,7 @@
                             <Label Text="Nenhum produto encontrado" FontFamily="Inter" FontSize="14" TextColor="#242B28" HorizontalTextAlignment="Center" />
                             <Label Text="Use “Novo produto” para começar o catálogo." FontFamily="Inter" FontSize="12" TextColor="#727871" HorizontalTextAlignment="Center" />
                         </VerticalStackLayout>
-                        <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding Products}">
+                        <VerticalStackLayout x:Name="ProductsListContainer" Spacing="0">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="models:ProductRecord">
                                     <VerticalStackLayout Spacing="0">

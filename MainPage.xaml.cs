@@ -110,7 +110,7 @@ namespace lojavendas
                     var destination = _authenticationService.CurrentEmployee?.Role == EmployeeRoles.Seller
                         ? AppRoutes.Checkout
                         : AppRoutes.Sales;
-                    await Shell.Current.GoToAsync(destination);
+                    await Shell.Current.GoToAsync(destination, false);
                 }
                 catch (Exception exception)
                 {

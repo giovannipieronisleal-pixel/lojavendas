@@ -72,7 +72,8 @@ public static class ProductSpreadsheetService
             CreateTextCell("B1", "Codigo"),
             CreateTextCell("C1", "Categoria"),
             CreateTextCell("D1", "Preco"),
-            CreateTextCell("E1", "Estoque")));
+            CreateTextCell("E1", "Estoque"),
+            CreateTextCell("F1", "Unidade")));
 
         for (var i = 0; i < products.Count; i++)
         {
@@ -83,7 +84,8 @@ public static class ProductSpreadsheetService
                 CreateTextCell($"B{rowNumber}", product.Code),
                 CreateTextCell($"C{rowNumber}", product.Category),
                 CreateNumberCell($"D{rowNumber}", product.Price.ToString("0.00", CultureInfo.InvariantCulture)),
-                CreateNumberCell($"E{rowNumber}", product.Stock.ToString(CultureInfo.InvariantCulture))));
+                CreateNumberCell($"E{rowNumber}", product.StockQuantity.ToString("0.###", CultureInfo.InvariantCulture)),
+                CreateTextCell($"F{rowNumber}", ProductUnits.Normalize(product.SaleUnit))));
         }
 
         WriteXmlEntry(archive, "xl/worksheets/sheet1.xml", new XDocument(
@@ -288,11 +290,12 @@ public static class ProductSpreadsheetService
         var categoryCol = 2;
         var priceCol = 3;
         var stockCol = 4;
+        var unitCol = 5;
         var startRow = 0;
 
         if (IsHeaderRow(rows[0], out var mappedCols))
         {
-            (nameCol, codeCol, categoryCol, priceCol, stockCol) = mappedCols;
+            (nameCol, codeCol, categoryCol, priceCol, stockCol, unitCol) = mappedCols;
             startRow = 1;
         }
 
@@ -305,6 +308,7 @@ public static class ProductSpreadsheetService
             var category = GetCell(row, categoryCol);
             var priceText = GetCell(row, priceCol);
             var stockText = GetCell(row, stockCol);
+            var unitText = GetCell(row, unitCol);
 
             if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(code))
                 continue;
@@ -312,12 +316,33 @@ public static class ProductSpreadsheetService
             if (string.IsNullOrWhiteSpace(category))
                 category = "Geral";
 
-            if (!MoneyParser.TryParse(priceText, out var price) || price <= 0)
+            var cleanedPriceText = priceText.Replace("/kg", string.Empty, StringComparison.OrdinalIgnoreCase);
+            if (!MoneyParser.TryParse(cleanedPriceText, out var price) || price <= 0)
                 throw new ArgumentException($"Linha {r + 1}: preço inválido para o item \"{(string.IsNullOrWhiteSpace(name) ? code : name)}\".");
 
-            var normalizedStockText = stockText.Split([' ', '.', ','], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "0";
-            if (!int.TryParse(normalizedStockText, NumberStyles.Integer, PtBr, out var stock) || stock < 0)
+            var hasKgHint = unitText.Contains("kg", StringComparison.OrdinalIgnoreCase) ||
+                            unitText.Contains("quilo", StringComparison.OrdinalIgnoreCase) ||
+                            unitText.Contains("peso", StringComparison.OrdinalIgnoreCase) ||
+                            stockText.Contains("kg", StringComparison.OrdinalIgnoreCase) ||
+                            priceText.Contains("/kg", StringComparison.OrdinalIgnoreCase);
+
+            var cleanedStockText = stockText
+                .Replace("kg", string.Empty, StringComparison.OrdinalIgnoreCase)
+                .Replace("un.", string.Empty, StringComparison.OrdinalIgnoreCase)
+                .Replace("un", string.Empty, StringComparison.OrdinalIgnoreCase)
+                .Trim();
+
+            var stock = string.IsNullOrWhiteSpace(cleanedStockText) ? 0m : -1m;
+            if (!string.IsNullOrWhiteSpace(cleanedStockText) &&
+                (!MoneyParser.TryParse(cleanedStockText, out stock) || stock < 0))
+            {
                 throw new ArgumentException($"Linha {r + 1}: estoque inválido para o item \"{(string.IsNullOrWhiteSpace(name) ? code : name)}\".");
+            }
+
+            var isKg = hasKgHint || (string.IsNullOrWhiteSpace(unitText) && stock % 1m != 0m);
+            stock = isKg
+                ? decimal.Round(stock, 3, MidpointRounding.AwayFromZero)
+                : decimal.Round(stock, 0, MidpointRounding.AwayFromZero);
 
             if (string.IsNullOrWhiteSpace(name))
                 throw new ArgumentException($"Linha {r + 1}: informe o nome do produto.");
@@ -329,6 +354,7 @@ public static class ProductSpreadsheetService
                 Name = name.Trim(),
                 Code = code.Trim(),
                 Category = category.Trim(),
+                SaleUnit = isKg ? ProductUnits.Kilogram : ProductUnits.Unit,
                 Price = price,
                 Stock = stock
             });
@@ -337,14 +363,15 @@ public static class ProductSpreadsheetService
         return products;
     }
 
-    private static bool IsHeaderRow(string[] firstRow, out (int Name, int Code, int Category, int Price, int Stock) columns)
+    private static bool IsHeaderRow(string[] firstRow, out (int Name, int Code, int Category, int Price, int Stock, int Unit) columns)
     {
         var normalized = firstRow.Select(CommerceService.CustomerKey).ToArray();
         var nameIdx = Array.FindIndex(normalized, c => c.Contains("NOME") || c.Contains("PRODUTO") || c.Contains("ITEM") || c.Contains("DESCRICAO"));
         var codeIdx = Array.FindIndex(normalized, c => c.Contains("COD") || c.Contains("SKU") || c.Contains("BARRA"));
         var catIdx = Array.FindIndex(normalized, c => c.Contains("CAT") || c.Contains("SETOR") || c.Contains("GRUPO"));
-        var priceIdx = Array.FindIndex(normalized, c => c.Contains("PRECO") || c.Contains("VALOR") || c.Contains("UNIT"));
+        var priceIdx = Array.FindIndex(normalized, c => c.Contains("PRECO") || c.Contains("VALOR"));
         var stockIdx = Array.FindIndex(normalized, c => c.Contains("ESTOQ") || c.Contains("QTD") || c.Contains("QUANT"));
+        var unitIdx = Array.FindIndex(normalized, c => c.Contains("UNID") || c.Contains("MEDIDA") || c.Contains("TIPO"));
 
         if (nameIdx >= 0 || codeIdx >= 0 || priceIdx >= 0)
         {
@@ -353,11 +380,12 @@ public static class ProductSpreadsheetService
                 codeIdx >= 0 ? codeIdx : 1,
                 catIdx >= 0 ? catIdx : 2,
                 priceIdx >= 0 ? priceIdx : 3,
-                stockIdx >= 0 ? stockIdx : 4);
+                stockIdx >= 0 ? stockIdx : 4,
+                unitIdx >= 0 ? unitIdx : 5);
             return true;
         }
 
-        columns = (0, 1, 2, 3, 4);
+        columns = (0, 1, 2, 3, 4, 5);
         return false;
     }
 

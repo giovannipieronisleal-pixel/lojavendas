@@ -10,24 +10,25 @@ public partial class DebtorsPage : ContentPage
 {
     private readonly CommerceService _commerceService;
     private readonly ILogger<DebtorsPage> _logger;
-    private readonly ObservableCollection<CustomerAccount> _customers = [];
     private IReadOnlyList<CustomerAccount> _allCustomers = [];
     private bool _showPaidCustomers;
+    private int _loadedVersion = -1;
 
     public DebtorsPage(CommerceService commerceService, ILogger<DebtorsPage> logger)
     {
         InitializeComponent();
         _commerceService = commerceService;
         _logger = logger;
-        Customers = _customers;
         BindingContext = this;
     }
-
-    public ObservableCollection<CustomerAccount> Customers { get; }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (_loadedVersion == _commerceService.DataVersion)
+            return;
+
+        await Task.Yield();
         try
         {
             await RefreshDebtsAsync();
@@ -40,10 +41,10 @@ public partial class DebtorsPage : ContentPage
     }
 
     private async void OnBackToSalesClicked(object? sender, EventArgs e) =>
-        await Shell.Current.GoToAsync(AppRoutes.Sales);
+        await Shell.Current.GoToAsync(AppRoutes.Sales, false);
 
     private async void OnCheckoutClicked(object? sender, EventArgs e) =>
-        await Shell.Current.GoToAsync(AppRoutes.Checkout);
+        await Shell.Current.GoToAsync(AppRoutes.Checkout, false);
 
     private void OnCustomerSearchTextChanged(object? sender, TextChangedEventArgs e) =>
         ApplyFilter();
@@ -187,6 +188,7 @@ public partial class DebtorsPage : ContentPage
             .ToHashSet();
 
         _allCustomers = await _commerceService.GetCustomerAccountsAsync();
+        _loadedVersion = _commerceService.DataVersion;
         foreach (var account in _allCustomers)
             account.IsExpanded = expandedKeys.Contains(CommerceService.CustomerKey(account.Name));
 
@@ -207,10 +209,7 @@ public partial class DebtorsPage : ContentPage
             .Where(account => query.Length == 0 || CommerceService.CustomerKey(account.Name).Contains(query, StringComparison.Ordinal))
             .ToList();
 
-        _customers.Clear();
-        foreach (var account in visible)
-            _customers.Add(account);
-
+        BindableLayout.SetItemsSource(CustomersListContainer, visible);
         EmptyStateLayout.IsVisible = visible.Count == 0;
         DebtListTitle.Text = $"Clientes  {visible.Count}";
     }

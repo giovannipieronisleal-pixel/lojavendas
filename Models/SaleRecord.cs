@@ -17,15 +17,17 @@ public sealed class SaleRecord
     [MaxLength(120)]
     public string SellerName { get; set; } = string.Empty;
 
-    [MaxLength(32)]
+    [MaxLength(32), Indexed]
     public string PaymentMethod { get; set; } = string.Empty;
 
-    [MaxLength(20)]
+    [MaxLength(20), Indexed]
     public string Status { get; set; } = string.Empty;
 
     public long TotalInCents { get; set; }
     public long AmountPaidInCents { get; set; }
     public long ChangeInCents { get; set; }
+
+    [Indexed]
     public DateTime CreatedAt { get; set; }
 
     [Ignore]
@@ -119,9 +121,28 @@ public sealed class SaleItemRecord
     [MaxLength(120)]
     public string ProductName { get; set; } = string.Empty;
 
+    [MaxLength(8)]
+    public string SaleUnit { get; set; } = ProductUnits.Unit;
+
     public long UnitPriceInCents { get; set; }
     public int Quantity { get; set; }
+    public long QuantityInGrams { get; set; }
     public long SubtotalInCents { get; set; }
+
+    [Ignore]
+    public bool IsSoldByWeight => ProductUnits.IsKilogram(SaleUnit);
+
+    [Ignore]
+    public decimal QuantityDecimal
+    {
+        get => QuantityInGrams > 0 ? QuantityInGrams / 1000m : Quantity;
+        set
+        {
+            var clamped = Math.Max(0m, value);
+            QuantityInGrams = decimal.ToInt64(decimal.Round(clamped * 1000m, 0, MidpointRounding.AwayFromZero));
+            Quantity = Math.Max(1, (int)decimal.Round(clamped, 0, MidpointRounding.AwayFromZero));
+        }
+    }
 
     [Ignore]
     public decimal UnitPrice
@@ -141,7 +162,7 @@ public sealed class SaleItemRecord
 public sealed class SaleLineInput
 {
     public int ProductId { get; init; }
-    public int Quantity { get; init; }
+    public decimal Quantity { get; init; }
 }
 
 public sealed class SaleInput

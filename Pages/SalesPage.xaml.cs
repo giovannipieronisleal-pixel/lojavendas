@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Globalization;
 using lojavendas.Models;
 using lojavendas.Services;
 using Microsoft.Extensions.Logging;
@@ -7,38 +7,39 @@ namespace lojavendas.Pages;
 
 public partial class SalesPage : ContentPage
 {
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
     private readonly CommerceService _commerceService;
     private readonly ILogger<SalesPage> _logger;
-    private readonly ObservableCollection<SaleRecord> _sales = [];
+    private int _loadedVersion = -1;
 
     public SalesPage(CommerceService commerceService, ILogger<SalesPage> logger)
     {
         InitializeComponent();
         _commerceService = commerceService;
         _logger = logger;
-        Sales = _sales;
         BindingContext = this;
     }
-
-    public ObservableCollection<SaleRecord> Sales { get; }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (_loadedVersion == _commerceService.DataVersion)
+            return;
+
+        await Task.Yield();
         try
         {
             var sales = await _commerceService.GetSalesAsync();
-            _sales.Clear();
-            foreach (var sale in sales)
-                _sales.Add(sale);
+            _loadedVersion = _commerceService.DataVersion;
+            BindableLayout.SetItemsSource(SalesListContainer, sales);
 
             var completed = sales.Where(sale => sale.Status == "Concluída").ToList();
             var pending = sales.Where(sale => sale.Status == "Pendente").ToList();
-            RevenueLabel.Text = completed.Sum(sale => sale.Total)
-                .ToString("C", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
+            var totalReceived = sales.Sum(sale => sale.Status == "Concluída" ? sale.Total : sale.AmountPaid);
+
+            RevenueLabel.Text = totalReceived.ToString("C", PtBr);
             CompletedCountLabel.Text = completed.Count.ToString();
-            PendingTotalLabel.Text = pending.Sum(sale => sale.Total - sale.AmountPaid)
-                .ToString("C", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
+            PendingTotalLabel.Text = pending.Sum(sale => sale.Total - sale.AmountPaid).ToString("C", PtBr);
             PendingCountLabel.Text = $"{pending.Count} vendas pendentes";
             SalesListTitle.Text = $"Vendas registradas  {sales.Count}";
         }
@@ -50,8 +51,8 @@ public partial class SalesPage : ContentPage
     }
 
     private async void OnRegisterSaleClicked(object? sender, EventArgs e) =>
-        await Shell.Current.GoToAsync(AppRoutes.Checkout);
+        await Shell.Current.GoToAsync(AppRoutes.Checkout, false);
 
     private async void OnDebtorsClicked(object? sender, EventArgs e) =>
-        await Shell.Current.GoToAsync(AppRoutes.Debtors);
+        await Shell.Current.GoToAsync(AppRoutes.Debtors, false);
 }
