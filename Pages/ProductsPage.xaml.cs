@@ -11,6 +11,7 @@ public partial class ProductsPage : ContentPage
     private readonly BarcodeProductLookupService _lookupService;
     private readonly ILogger<ProductsPage> _logger;
     private IReadOnlyList<ProductRecord> _allProducts = [];
+    private string? _selectedCategoryFilter;
     private int _loadedVersion = -1;
 
     public ProductsPage(
@@ -65,21 +66,80 @@ public partial class ProductsPage : ContentPage
     private void OnProductFilterTextChanged(object? sender, TextChangedEventArgs e) =>
         ApplyFilter();
 
+    private async void OnCategoryFilterClicked(object? sender, EventArgs e)
+    {
+        const string allOption = "Todas as categorias";
+        var usedCategories = _allProducts
+            .Select(p => p.CategoryDisplay)
+            .GroupBy(c => c, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
+            .Select(g => $"{g.First()} ({g.Count()})")
+            .ToList();
+
+        var categoryMap = _allProducts
+            .Select(p => p.CategoryDisplay)
+            .GroupBy(c => c, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => $"{g.First()} ({g.Count()})", g => g.First(), StringComparer.Ordinal);
+
+        // Se ainda não houver produtos, mostra também as categorias padrão da loja.
+        if (usedCategories.Count == 0)
+        {
+            foreach (var suggested in ProductCategories.Suggested)
+            {
+                usedCategories.Add(suggested);
+                categoryMap[suggested] = suggested;
+            }
+        }
+
+        var options = new[] { allOption }.Concat(usedCategories).ToArray();
+        var chosen = await DisplayActionSheetAsync(
+            "Filtrar por categoria",
+            "Cancelar",
+            null,
+            options);
+
+        if (string.IsNullOrWhiteSpace(chosen) || chosen == "Cancelar")
+            return;
+
+        if (chosen == allOption)
+        {
+            _selectedCategoryFilter = null;
+            CategoryFilterButton.Text = "Categoria: Todas ▾";
+        }
+        else if (categoryMap.TryGetValue(chosen, out var categoryName))
+        {
+            _selectedCategoryFilter = categoryName;
+            CategoryFilterButton.Text = $"{categoryName} ▾";
+        }
+
+        ApplyFilter();
+    }
+
     private void ApplyFilter()
     {
         var query = ProductFilterEntry?.Text?.Trim();
+        IEnumerable<ProductRecord> source = _allProducts;
+
+        if (!string.IsNullOrWhiteSpace(_selectedCategoryFilter))
+        {
+            source = source.Where(product =>
+                string.Equals(product.CategoryDisplay, _selectedCategoryFilter, StringComparison.OrdinalIgnoreCase));
+        }
+
         var filtered = string.IsNullOrEmpty(query)
-            ? _allProducts
-            : _allProducts
+            ? source.ToList()
+            : source
                 .Where(product =>
                     product.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                     product.Code.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                    product.Category.Contains(query, StringComparison.OrdinalIgnoreCase))
+                    product.CategoryDisplay.Contains(query, StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
         BindableLayout.SetItemsSource(ProductsListContainer, filtered);
         EmptyStateLayout.IsVisible = filtered.Count == 0;
-        ProductListCountLabel.Text = $"Todos os produtos  {filtered.Count}";
+        ProductListCountLabel.Text = string.IsNullOrWhiteSpace(_selectedCategoryFilter)
+            ? $"Todos os produtos  {filtered.Count}"
+            : $"{_selectedCategoryFilter}  {filtered.Count}";
     }
 
     private async void OnScanFilterBarcodeClicked(object? sender, EventArgs e)

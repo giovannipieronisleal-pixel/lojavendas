@@ -27,6 +27,67 @@ public static class ProductUnits
             : decimal.Round(quantity, 0, MidpointRounding.AwayFromZero).ToString("0", PtBr);
 }
 
+public static class ProductCategories
+{
+    public static readonly IReadOnlyList<string> Suggested =
+    [
+        "Mercearia e Alimentos em Geral",
+        "Biscoitos, Doces e Snacks",
+        "Bebidas",
+        "Cervejas e Bebidas Alcoólicas",
+        "Frios e Laticínios",
+        "Açougue e Congelados",
+        "Padaria e Matinais",
+        "Hortifruti",
+        "Temperos e Molhos",
+        "Perfumes e Importados",
+        "Higiene, Beleza e Cosméticos",
+        "Roupas, Calçados e Acessórios",
+        "Limpeza",
+        "Bebê e Infantil",
+        "Eletrônicos e Celulares",
+        "Colas, Fitas e Adesivos",
+        "Ferramentas e Construção",
+        "Elétrica e Iluminação",
+        "Hidráulica e Jardim",
+        "Brinquedos e Jogos",
+        "Papelaria e Escritório",
+        "Utilidades Domésticas e Bazar",
+        "Descartáveis e Embalagens",
+        "Automotivo",
+        "Festas e Presentes",
+        "Cama, Mesa e Banho",
+        "Esporte, Pesca e Lazer",
+        "Pet Shop e Rações",
+        "Saúde e Farmácia",
+        "Conveniência e Tabacaria",
+        "Outros / Geral"
+    ];
+
+    public static IReadOnlyList<string> BuildAvailableCategories(IEnumerable<ProductRecord>? existingProducts = null)
+    {
+        var result = new List<string>(Suggested);
+        var seen = new HashSet<string>(Suggested, StringComparer.OrdinalIgnoreCase);
+
+        if (existingProducts is not null)
+        {
+            var customCategories = existingProducts
+                .Select(p => p.Category?.Trim())
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => c!)
+                .OrderBy(c => c, StringComparer.CurrentCultureIgnoreCase);
+
+            foreach (var category in customCategories)
+            {
+                if (seen.Add(category))
+                    result.Add(category);
+            }
+        }
+
+        return result;
+    }
+}
+
 [Table("Products")]
 public sealed class ProductRecord
 {
@@ -84,6 +145,14 @@ public sealed class ProductRecord
 
     [Ignore]
     public string StockText => ProductUnits.FormatQuantity(StockQuantity, IsSoldByWeight);
+
+    [Ignore]
+    public string CategoryDisplay => string.IsNullOrWhiteSpace(Category) ? "Outros / Geral" : Category;
+
+    [Ignore]
+    public string CodeAndCategoryText => string.IsNullOrWhiteSpace(Category)
+        ? Code
+        : $"{Code}  ·  {Category}";
 
     [Ignore]
     public string AvailabilityText => StockQuantity <= 0

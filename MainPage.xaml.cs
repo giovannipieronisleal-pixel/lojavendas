@@ -7,6 +7,7 @@ namespace lojavendas
     public partial class MainPage : ContentPage
     {
         private bool _isPasswordVisible;
+        private bool _isRestoringSession;
         private readonly ILocalAuthenticationService _authenticationService;
         private readonly ILogger<MainPage> _logger;
 
@@ -19,10 +20,35 @@ namespace lojavendas
             _logger = logger;
         }
 
-        protected override void OnAppearing()
+        protected override async void OnAppearing()
         {
             base.OnAppearing();
             ResetLoginForm();
+
+            if (_isRestoringSession)
+                return;
+
+            _isRestoringSession = true;
+            try
+            {
+                if (await _authenticationService.TryRestoreSessionAsync())
+                {
+                    await NavigateToWorkspaceAsync();
+                }
+            }
+            catch (Exception exception)
+            {
+                _logger.LogWarning(exception, "Não foi possível restaurar a sessão salva automaticamente.");
+            }
+            finally
+            {
+                _isRestoringSession = false;
+            }
+        }
+
+        private void OnKeepSignedInLabelTapped(object? sender, TappedEventArgs e)
+        {
+            KeepSignedInCheckBox.IsChecked = !KeepSignedInCheckBox.IsChecked;
         }
 
         private void ResetLoginForm()
@@ -79,7 +105,10 @@ namespace lojavendas
                 bool isAuthenticated;
                 try
                 {
-                    isAuthenticated = await _authenticationService.AuthenticateAsync(username, password);
+                    isAuthenticated = await _authenticationService.AuthenticateAsync(
+                        username,
+                        password,
+                        KeepSignedInCheckBox.IsChecked);
                 }
                 catch (Exception exception)
                 {
@@ -102,28 +131,33 @@ namespace lojavendas
                     return;
                 }
 
-                try
-                {
-                    if (Shell.Current is AppShell appShell)
-                        appShell.UpdateWorkspaceAccess();
-
-                    var destination = _authenticationService.CurrentEmployee?.Role == EmployeeRoles.Seller
-                        ? AppRoutes.Checkout
-                        : AppRoutes.Sales;
-                    await Shell.Current.GoToAsync(destination, false);
-                }
-                catch (Exception exception)
-                {
-                    _logger.LogError(exception, "Falha ao navegar para a tela de vendas após autenticação.");
-                    await DisplayAlertAsync(
-                        "Erro de navegação",
-                        "O login foi validado, mas não foi possível abrir a tela de vendas.",
-                        "OK");
-                }
+                await NavigateToWorkspaceAsync();
             }
             finally
             {
                 AcessButton.IsEnabled = true;
+            }
+        }
+
+        private async Task NavigateToWorkspaceAsync()
+        {
+            try
+            {
+                if (Shell.Current is AppShell appShell)
+                    appShell.UpdateWorkspaceAccess();
+
+                var destination = _authenticationService.CurrentEmployee?.Role == EmployeeRoles.Seller
+                    ? AppRoutes.Checkout
+                    : AppRoutes.Sales;
+                await Shell.Current.GoToAsync(destination, false);
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception, "Falha ao navegar para a tela de vendas após autenticação.");
+                await DisplayAlertAsync(
+                    "Erro de navegação",
+                    "O login foi validado, mas não foi possível abrir a tela de vendas.",
+                    "OK");
             }
         }
     }

@@ -303,7 +303,8 @@ public partial class CheckoutPage : ContentPage
         var matches = _availableProducts
             .Where(product =>
                 product.Name.Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase) ||
-                product.Code.Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase))
+                product.Code.Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase) ||
+                product.CategoryDisplay.Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(product => string.Equals(product.Code, normalizedQuery, StringComparison.OrdinalIgnoreCase))
             .ThenBy(product => product.Name)
             .Take(8)

@@ -70,8 +70,26 @@
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Spacing="6">
-                    <Label Text="Categoria" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
-                    <Entry x:Name="CategoryEntry" Placeholder="Ex.: Bebidas / Mercearia / Frios e Laticínios" FontFamily="Inter" FontSize="14" TextColor="#242B28" PlaceholderColor="#727871" BackgroundColor="White" />
+                    <Label Text="Categoria do produto" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Entry x:Name="CategoryEntry"
+                               Placeholder="Escolha na lista ou digite outra"
+                               FontFamily="Inter"
+                               FontSize="14"
+                               TextColor="#242B28"
+                               PlaceholderColor="#727871"
+                               BackgroundColor="White" />
+                        <Button Grid.Column="1"
+                                Text="Categorias ▾"
+                                BackgroundColor="#EBEFE6"
+                                TextColor="#293F35"
+                                BorderColor="#52675E"
+                                BorderWidth="1"
+                                FontFamily="Inter"
+                                FontSize="12"
+                                Padding="12,10"
+                                Clicked="OnPickCategoryClicked" />
+                    </Grid>
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Spacing="6">

@@ -93,6 +93,23 @@
                         </Border>
                     </VerticalStackLayout>
 
+                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center" Margin="-4,0,0,0">
+                        <CheckBox x:Name="KeepSignedInCheckBox"
+                                  Color="#293F35"
+                                  IsChecked="True"
+                                  VerticalOptions="Center"
+                                  SemanticProperties.Description="Manter conectado neste aparelho" />
+                        <Label Text="Manter conectado neste aparelho"
+                               FontFamily="Inter"
+                               FontSize="14"
+                               TextColor="#242B28"
+                               VerticalOptions="Center">
+                            <Label.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnKeepSignedInLabelTapped" />
+                            </Label.GestureRecognizers>
+                        </Label>
+                    </HorizontalStackLayout>
+
                     <Grid HeightRequest="56" Margin="0,4,0,0">
                         <Button x:Name="AcessButton"
                                 Text="Acessar"

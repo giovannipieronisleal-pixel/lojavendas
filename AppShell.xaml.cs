@@ -16,6 +16,8 @@ namespace lojavendas
 
         public EmployeeRecord? CurrentEmployee => _authenticationService.CurrentEmployee;
 
+        public bool KeepSignedIn => _authenticationService.KeepSignedIn;
+
         /// <summary>
         /// Evita encerrar a sessão quando o sistema abre janelas nativas temporárias (ex.: escolher planilha ou compartilhar).
         /// </summary>

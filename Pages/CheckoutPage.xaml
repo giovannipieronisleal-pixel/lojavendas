@@ -112,7 +112,7 @@
                                                         </Grid.GestureRecognizers>
                                                         <VerticalStackLayout Spacing="2">
                                                             <Label Text="{Binding Name}" FontFamily="Inter" FontSize="14" FontAttributes="Bold" TextColor="#242B28" />
-                                                            <Label Text="{Binding Code}" FontFamily="Inter" FontSize="12" TextColor="#727871" />
+                                                            <Label Text="{Binding CodeAndCategoryText}" FontFamily="Inter" FontSize="12" TextColor="#727871" LineBreakMode="TailTruncation" />
                                                         </VerticalStackLayout>
                                                         <VerticalStackLayout Grid.Column="1" Spacing="2" HorizontalOptions="End">
                                                             <Label Text="{Binding PriceText}" FontFamily="Inter" FontSize="14" FontAttributes="Bold" TextColor="#293F35" HorizontalTextAlignment="End" />
@@ -208,7 +208,7 @@
                                                 <Grid Padding="16,10" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
                                                     <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                                                         <Label Text="{Binding Product.Name}" FontFamily="Inter" FontSize="14" TextColor="#242B28" LineBreakMode="TailTruncation" />
-                                                        <Label Text="{Binding Product.Code}" FontFamily="Inter" FontSize="11" TextColor="#727871" />
+                                                        <Label Text="{Binding Product.CodeAndCategoryText}" FontFamily="Inter" FontSize="11" TextColor="#727871" LineBreakMode="TailTruncation" />
                                                     </VerticalStackLayout>
                                                     <Label Grid.Column="1" Text="{Binding QuantityText}" FontFamily="Inter" FontSize="13" TextColor="#242B28" VerticalTextAlignment="Center" />
                                                     <Label Grid.Column="2" Text="{Binding SubtotalText}" FontFamily="Inter" FontSize="14" FontAttributes="Bold" TextColor="#242B28" VerticalTextAlignment="Center" />

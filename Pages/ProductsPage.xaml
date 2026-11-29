@@ -77,7 +77,27 @@
 
                 <Border BackgroundColor="White" Stroke="#D7DBD2" StrokeShape="RoundRectangle 10">
                     <VerticalStackLayout Spacing="0">
-                        <Label x:Name="ProductListCountLabel" Text="Todos os produtos  0" Padding="16,16,16,8" FontFamily="Inter" FontSize="14" FontAttributes="Bold" TextColor="#293F35" />
+                        <Grid Padding="16,14,16,8" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label x:Name="ProductListCountLabel"
+                                   Text="Todos os produtos  0"
+                                   FontFamily="Inter"
+                                   FontSize="14"
+                                   FontAttributes="Bold"
+                                   TextColor="#293F35"
+                                   VerticalTextAlignment="Center" />
+                            <Button x:Name="CategoryFilterButton"
+                                    Grid.Column="1"
+                                    Text="Categoria: Todas ▾"
+                                    BackgroundColor="#F6F5F0"
+                                    TextColor="#293F35"
+                                    BorderColor="#D7DBD2"
+                                    BorderWidth="1"
+                                    FontFamily="Inter"
+                                    FontSize="12"
+                                    Padding="12,6"
+                                    MinimumHeightRequest="34"
+                                    Clicked="OnCategoryFilterClicked" />
+                        </Grid>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="16,0,16,8">
                             <Entry x:Name="ProductFilterEntry"
                                    Placeholder="Buscar produto por nome, código ou categoria"
@@ -110,7 +130,17 @@
                                     <VerticalStackLayout Spacing="0">
                                         <Grid Padding="16,12" RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                                <Label Text="{Binding Name}" FontFamily="Inter" FontSize="15" FontAttributes="Bold" TextColor="#242B28" LineBreakMode="WordWrap" />
+                                                <VerticalStackLayout Spacing="4">
+                                                    <Label Text="{Binding Name}" FontFamily="Inter" FontSize="15" FontAttributes="Bold" TextColor="#242B28" LineBreakMode="WordWrap" />
+                                                    <Border Padding="8,2"
+                                                            HorizontalOptions="Start"
+                                                            BackgroundColor="#EBEFE6"
+                                                            Stroke="#D7DBD2"
+                                                            StrokeThickness="1"
+                                                            StrokeShape="RoundRectangle 6">
+                                                        <Label Text="{Binding CategoryDisplay}" FontFamily="Inter" FontSize="11" TextColor="#293F35" />
+                                                    </Border>
+                                                </VerticalStackLayout>
                                                 <Label Grid.Column="1" Text="{Binding PriceText}" FontFamily="Inter" FontSize="15" FontAttributes="Bold" TextColor="#293F35" VerticalTextAlignment="Start" />
                                             </Grid>
                                             <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="8">

@@ -39,13 +39,21 @@ namespace lojavendas
 
         private void SignOutIfNeeded()
         {
-            if (_appShell.SuppressAutoSignOut || _appShell.CurrentEmployee is null)
+            if (_appShell.SuppressAutoSignOut ||
+                _appShell.KeepSignedIn ||
+                _appShell.CurrentEmployee is null)
+            {
                 return;
+            }
 
             _ = _appShell.Dispatcher.DispatchAsync(async () =>
             {
-                if (!_appShell.SuppressAutoSignOut && _appShell.CurrentEmployee is not null)
+                if (!_appShell.SuppressAutoSignOut &&
+                    !_appShell.KeepSignedIn &&
+                    _appShell.CurrentEmployee is not null)
+                {
                     await _appShell.SignOutAsync();
+                }
             });
         }
     }

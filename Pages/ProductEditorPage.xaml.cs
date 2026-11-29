@@ -222,6 +222,19 @@ public partial class ProductEditorPage : ContentPage
     private void OnKilogramModeClicked(object? sender, EventArgs e) =>
         SetSaleUnit(ProductUnits.Kilogram);
 
+    private async void OnPickCategoryClicked(object? sender, EventArgs e)
+    {
+        var categories = ProductCategories.BuildAvailableCategories(_existingProducts).ToArray();
+        var selected = await DisplayActionSheetAsync(
+            "Escolha a categoria do produto",
+            "Cancelar",
+            null,
+            categories);
+
+        if (!string.IsNullOrWhiteSpace(selected) && selected != "Cancelar")
+            CategoryEntry.Text = selected;
+    }
+
     private void SetSaleUnit(string saleUnit)
     {
         _saleUnit = ProductUnits.Normalize(saleUnit);

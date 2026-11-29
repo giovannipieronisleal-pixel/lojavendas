@@ -7,12 +7,15 @@ namespace lojavendas.Services;
 public sealed class LocalAuthenticationService : ILocalAuthenticationService
 {
     private const int PasswordHashIterations = 210_000;
+    private const string KeepSignedInPreferenceKey = "auth.keep_signed_in";
+    private const string SavedUsernamePreferenceKey = "auth.saved_username";
     private readonly SQLiteAsyncConnection _database;
     private readonly SemaphoreSlim _initializationLock = new(1, 1);
     private bool _isInitialized;
     private int _dataVersion = 1;
 
     public EmployeeRecord? CurrentEmployee { get; private set; }
+    public bool KeepSignedIn { get; private set; }
     public int DataVersion => Volatile.Read(ref _dataVersion);
 
     public LocalAuthenticationService()
@@ -25,7 +28,7 @@ public sealed class LocalAuthenticationService : ILocalAuthenticationService
         _database = new SQLiteAsyncConnection(databasePath);
     }
 
-    public async Task<bool> AuthenticateAsync(string username, string password)
+    public async Task<bool> AuthenticateAsync(string username, string password, bool keepSignedIn = false)
     {
         await EnsureInitializedAsync();
 
@@ -33,14 +36,14 @@ public sealed class LocalAuthenticationService : ILocalAuthenticationService
         var account = await _database.FindAsync<UserAccount>(normalizedUsername);
         if (account is null)
         {
-            CurrentEmployee = null;
+            ClearSessionState();
             return false;
         }
 
         var employee = await _database.FindAsync<EmployeeRecord>(normalizedUsername);
         if (employee is null || !employee.IsActive)
         {
-            CurrentEmployee = null;
+            ClearSessionState();
             return false;
         }
 
@@ -49,11 +52,81 @@ public sealed class LocalAuthenticationService : ILocalAuthenticationService
         var actualHash = HashPassword(password, salt);
 
         var isAuthenticated = CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
-        CurrentEmployee = isAuthenticated ? employee : null;
-        return isAuthenticated;
+        if (!isAuthenticated)
+        {
+            ClearSessionState();
+            return false;
+        }
+
+        CurrentEmployee = employee;
+        KeepSignedIn = keepSignedIn;
+        SaveSessionPreference(keepSignedIn, employee.Username);
+        return true;
     }
 
-    public void SignOut() => CurrentEmployee = null;
+    public async Task<bool> TryRestoreSessionAsync()
+    {
+        if (CurrentEmployee is { IsActive: true })
+            return true;
+
+        bool shouldKeep;
+        string savedUsername;
+        try
+        {
+            shouldKeep = Preferences.Default.Get(KeepSignedInPreferenceKey, false);
+            savedUsername = Preferences.Default.Get(SavedUsernamePreferenceKey, string.Empty);
+        }
+        catch
+        {
+            return false;
+        }
+
+        if (!shouldKeep || string.IsNullOrWhiteSpace(savedUsername))
+            return false;
+
+        await EnsureInitializedAsync();
+
+        var normalizedUsername = savedUsername.Trim();
+        var account = await _database.FindAsync<UserAccount>(normalizedUsername);
+        var employee = await _database.FindAsync<EmployeeRecord>(normalizedUsername);
+        if (account is null || employee is null || !employee.IsActive)
+        {
+            SignOut();
+            return false;
+        }
+
+        CurrentEmployee = employee;
+        KeepSignedIn = true;
+        return true;
+    }
+
+    public void SignOut()
+    {
+        ClearSessionState();
+        SaveSessionPreference(keepSignedIn: false, username: null);
+    }
+
+    private void ClearSessionState()
+    {
+        CurrentEmployee = null;
+        KeepSignedIn = false;
+    }
+
+    private static void SaveSessionPreference(bool keepSignedIn, string? username)
+    {
+        try
+        {
+            Preferences.Default.Set(KeepSignedInPreferenceKey, keepSignedIn);
+            if (keepSignedIn && !string.IsNullOrWhiteSpace(username))
+                Preferences.Default.Set(SavedUsernamePreferenceKey, username.Trim());
+            else
+                Preferences.Default.Remove(SavedUsernamePreferenceKey);
+        }
+        catch
+        {
+            // Ignora indisponibilidade de preferências em ambientes de teste.
+        }
+    }
 
     public async Task<IReadOnlyList<EmployeeRecord>> GetEmployeesAsync()
     {
