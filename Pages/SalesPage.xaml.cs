@@ -55,4 +55,49 @@ public partial class SalesPage : ContentPage
 
     private async void OnDebtorsClicked(object? sender, EventArgs e) =>
         await Shell.Current.GoToAsync(AppRoutes.Debtors, false);
+
+    private async void OnViewInvoiceClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: SaleRecord sale })
+            return;
+
+        try
+        {
+            var items = await _commerceService.GetSaleItemsAsync(sale.Id);
+            var storeProfile = StoreProfileService.Load();
+            var invoiceText = FiscalReceiptFormatter.FormatSaleInvoice(storeProfile, sale, items);
+
+            var share = await DisplayAlertAsync(
+                $"Nota Fiscal · {sale.SaleNumber}",
+                invoiceText,
+                "Compartilhar / Imprimir",
+                "Fechar");
+
+            if (share)
+            {
+                var shell = Shell.Current as AppShell;
+                try
+                {
+                    if (shell is not null)
+                        shell.SuppressAutoSignOut = true;
+
+                    await Share.Default.RequestAsync(new ShareTextRequest
+                    {
+                        Title = $"Nota Fiscal {sale.SaleNumber}",
+                        Text = invoiceText
+                    });
+                }
+                finally
+                {
+                    if (shell is not null)
+                        shell.SuppressAutoSignOut = false;
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Falha ao exibir a nota fiscal da venda {SaleNumber}.", sale.SaleNumber);
+            await DisplayAlertAsync("Erro na nota fiscal", "Não foi possível gerar a nota fiscal desta venda.", "OK");
+        }
+    }
 }

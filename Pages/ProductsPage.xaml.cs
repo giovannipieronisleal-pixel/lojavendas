@@ -8,14 +8,19 @@ namespace lojavendas.Pages;
 public partial class ProductsPage : ContentPage
 {
     private readonly CommerceService _commerceService;
+    private readonly BarcodeProductLookupService _lookupService;
     private readonly ILogger<ProductsPage> _logger;
     private IReadOnlyList<ProductRecord> _allProducts = [];
     private int _loadedVersion = -1;
 
-    public ProductsPage(CommerceService commerceService, ILogger<ProductsPage> logger)
+    public ProductsPage(
+        CommerceService commerceService,
+        BarcodeProductLookupService lookupService,
+        ILogger<ProductsPage> logger)
     {
         InitializeComponent();
         _commerceService = commerceService;
+        _lookupService = lookupService;
         _logger = logger;
         BindingContext = this;
     }
@@ -77,9 +82,48 @@ public partial class ProductsPage : ContentPage
         ProductListCountLabel.Text = $"Todos os produtos  {filtered.Count}";
     }
 
-    private async void OnNewProductClicked(object? sender, EventArgs e)
+    private async void OnScanFilterBarcodeClicked(object? sender, EventArgs e)
     {
-        var editor = new ProductEditorPage();
+        var scannedCode = await BarcodeScannerPage.ScanAsync(
+            this,
+            "Localizar ou cadastrar produto",
+            "Aponte a câmera para o código de barras do produto.");
+
+        if (string.IsNullOrWhiteSpace(scannedCode))
+            return;
+
+        var code = scannedCode.Trim();
+        var existing = _allProducts.FirstOrDefault(p =>
+                           string.Equals(p.Code.Trim(), code, StringComparison.OrdinalIgnoreCase)) ??
+                       BarcodeProductLookupService.TryMatchScaleBarcodeProduct(code, _allProducts);
+
+        if (existing is not null)
+        {
+            ProductFilterEntry.Text = existing.Code;
+            return;
+        }
+
+        var shouldRegister = await DisplayAlertAsync(
+            "Produto ainda não cadastrado",
+            $"O código {code} ainda não está no catálogo.\nDeseja cadastrá-lo agora preenchendo o nome automaticamente?",
+            "Cadastrar produto",
+            "Apenas filtrar");
+
+        if (!shouldRegister)
+        {
+            ProductFilterEntry.Text = code;
+            return;
+        }
+
+        await OpenCreateProductModalAsync(code);
+    }
+
+    private async void OnNewProductClicked(object? sender, EventArgs e) =>
+        await OpenCreateProductModalAsync(initialBarcode: null);
+
+    private async Task OpenCreateProductModalAsync(string? initialBarcode)
+    {
+        var editor = new ProductEditorPage(_lookupService, _allProducts, initialBarcode);
         await Navigation.PushModalAsync(editor);
         var input = await editor.Completion;
         if (input is null)
@@ -110,7 +154,7 @@ public partial class ProductsPage : ContentPage
         if (sender is not Button { BindingContext: ProductRecord product })
             return;
 
-        var editor = new ProductEditorPage(product);
+        var editor = new ProductEditorPage(product, _lookupService, _allProducts);
         await Navigation.PushModalAsync(editor);
         var input = await editor.Completion;
         if (input is null)

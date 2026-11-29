@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="lojavendas.Pages.StoreInfoEditorPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    BackgroundColor="#66000000">
+    <ScrollView Padding="16">
+        <Border MaximumWidthRequest="560"
+                HorizontalOptions="Fill"
+                VerticalOptions="Center"
+                Padding="20"
+                BackgroundColor="#F6F5F0"
+                Stroke="#D7DBD2"
+                StrokeShape="RoundRectangle 14">
+            <VerticalStackLayout Spacing="12">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Informações da loja e nota fiscal"
+                               FontFamily="Inter"
+                               FontSize="20"
+                               FontAttributes="Bold"
+                               TextColor="#242B28" />
+                        <Label Text="Estes dados aparecem no cabeçalho da nota fiscal ao finalizar cada venda."
+                               FontFamily="Inter"
+                               FontSize="12"
+                               TextColor="#727871" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="1"
+                            Text="✕"
+                            BackgroundColor="Transparent"
+                            TextColor="#727871"
+                            Padding="8,2"
+                            Clicked="OnCancelClicked" />
+                </Grid>
+
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Nome da loja (cabeçalho da nota fiscal) *" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                    <Entry x:Name="StoreNameEntry"
+                           Placeholder="Ex.: Mercadinho Sua Loja"
+                           MaxLength="80"
+                           FontFamily="Inter"
+                           FontSize="14"
+                           TextColor="#242B28"
+                           PlaceholderColor="#727871"
+                           BackgroundColor="White" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Razão Social (empresarial)" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                    <Entry x:Name="LegalNameEntry"
+                           Placeholder="Ex.: Comercio de Alimentos Sua Loja LTDA"
+                           MaxLength="120"
+                           FontFamily="Inter"
+                           FontSize="14"
+                           TextColor="#242B28"
+                           PlaceholderColor="#727871"
+                           BackgroundColor="White" />
+                </VerticalStackLayout>
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="CNPJ (14 dígitos)" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                        <Entry x:Name="CnpjEntry"
+                               Placeholder="00.000.000/0001-00"
+                               Keyboard="Numeric"
+                               MaxLength="18"
+                               FontFamily="Inter"
+                               FontSize="14"
+                               TextColor="#242B28"
+                               PlaceholderColor="#727871"
+                               BackgroundColor="White" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="6">
+                        <Label Text="Inscrição Estadual (IE)" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                        <Entry x:Name="StateRegistrationEntry"
+                               Placeholder="Ex.: 123.456.789.000 ou ISENTO"
+                               MaxLength="40"
+                               FontFamily="Inter"
+                               FontSize="14"
+                               TextColor="#242B28"
+                               PlaceholderColor="#727871"
+                               BackgroundColor="White" />
+                    </VerticalStackLayout>
+                </Grid>
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Inscrição Municipal (IM)" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                        <Entry x:Name="MunicipalRegistrationEntry"
+                               Placeholder="Opcional"
+                               MaxLength="40"
+                               FontFamily="Inter"
+                               FontSize="14"
+                               TextColor="#242B28"
+                               PlaceholderColor="#727871"
+                               BackgroundColor="White" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="6">
+                        <Label Text="Telefone / WhatsApp" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                        <Entry x:Name="PhoneEntry"
+                               Placeholder="Ex.: (11) 99999-0000"
+                               Keyboard="Telephone"
+                               MaxLength="30"
+                               FontFamily="Inter"
+                               FontSize="14"
+                               TextColor="#242B28"
+                               PlaceholderColor="#727871"
+                               BackgroundColor="White" />
+                    </VerticalStackLayout>
+                </Grid>
+
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Endereço (Rua, número, bairro)" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                    <Entry x:Name="AddressEntry"
+                           Placeholder="Ex.: Rua das Flores, 123 - Centro"
+                           MaxLength="120"
+                           FontFamily="Inter"
+                           FontSize="14"
+                           TextColor="#242B28"
+                           PlaceholderColor="#727871"
+                           BackgroundColor="White" />
+                </VerticalStackLayout>
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Cidade / UF e CEP" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                        <Entry x:Name="CityStateEntry"
+                               Placeholder="Ex.: São Paulo - SP · 01000-000"
+                               MaxLength="80"
+                               FontFamily="Inter"
+                               FontSize="14"
+                               TextColor="#242B28"
+                               PlaceholderColor="#727871"
+                               BackgroundColor="White" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="6">
+                        <Label Text="Mensagem no rodapé da nota" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                        <Entry x:Name="FooterMessageEntry"
+                               Placeholder="Obrigado pela preferência!"
+                               MaxLength="100"
+                               FontFamily="Inter"
+                               FontSize="14"
+                               TextColor="#242B28"
+                               PlaceholderColor="#727871"
+                               BackgroundColor="White" />
+                    </VerticalStackLayout>
+                </Grid>
+
+                <Label x:Name="ErrorLabel" IsVisible="False" FontFamily="Inter" FontSize="12" TextColor="#B84F42" />
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,4,0,0">
+                    <Button Text="Cancelar"
+                            BackgroundColor="White"
+                            TextColor="#293F35"
+                            BorderColor="#D7DBD2"
+                            BorderWidth="1"
+                            FontFamily="Inter"
+                            FontSize="13"
+                            Clicked="OnCancelClicked" />
+                    <Button Grid.Column="1"
+                            Text="Salvar informações"
+                            BackgroundColor="#293F35"
+                            TextColor="White"
+                            FontFamily="Inter"
+                            FontSize="13"
+                            Clicked="OnSaveClicked" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+    </ScrollView>
+</ContentPage>

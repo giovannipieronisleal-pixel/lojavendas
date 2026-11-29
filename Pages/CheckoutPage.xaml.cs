@@ -43,6 +43,7 @@ public partial class CheckoutPage : ContentPage
 {
     private readonly CommerceService _commerceService;
     private readonly ILocalAuthenticationService _authenticationService;
+    private readonly BarcodeProductLookupService _lookupService;
     private readonly ILogger<CheckoutPage> _logger;
     private readonly ObservableCollection<CartLine> _cart = [];
     private readonly ObservableCollection<ProductRecord> _searchResults = [];
@@ -58,11 +59,13 @@ public partial class CheckoutPage : ContentPage
     public CheckoutPage(
         CommerceService commerceService,
         ILocalAuthenticationService authenticationService,
+        BarcodeProductLookupService lookupService,
         ILogger<CheckoutPage> logger)
     {
         InitializeComponent();
         _commerceService = commerceService;
         _authenticationService = authenticationService;
+        _lookupService = lookupService;
         _logger = logger;
         Cart = _cart;
         SearchResults = _searchResults;
@@ -128,6 +131,7 @@ public partial class CheckoutPage : ContentPage
         if (_isUpdatingSearchText)
             return;
 
+        ScanFeedbackLabel.IsVisible = false;
         _selectedProduct = null;
         SetQuantityValue(1m, isKilogram: false);
         QuantityTitleLabel.Text = "Quantidade";
@@ -139,6 +143,145 @@ public partial class CheckoutPage : ContentPage
 
     private void OnProductSearchClicked(object? sender, EventArgs e) =>
         SelectSearchResult();
+
+    private async void OnScanBarcodeClicked(object? sender, EventArgs e)
+    {
+        CheckoutErrorLabel.IsVisible = false;
+        ScanFeedbackLabel.IsVisible = false;
+
+        var scannedCode = await BarcodeScannerPage.ScanAsync(
+            this,
+            "Passar produto no caixa",
+            "Aponte a câmera para o código de barras para adicionar à venda.");
+
+        if (string.IsNullOrWhiteSpace(scannedCode))
+            return;
+
+        await HandleScannedBarcodeAsync(scannedCode.Trim());
+    }
+
+    private async Task HandleScannedBarcodeAsync(string code)
+    {
+        CheckoutErrorLabel.IsVisible = false;
+        ScanFeedbackLabel.IsVisible = false;
+
+        if (_loadedProductsVersion != _commerceService.DataVersion)
+            await RefreshProductsAsync();
+
+        var product = _availableProducts.FirstOrDefault(p =>
+                          string.Equals(p.Code.Trim(), code, StringComparison.OrdinalIgnoreCase)) ??
+                      BarcodeProductLookupService.TryMatchScaleBarcodeProduct(code, _availableProducts);
+
+        if (product is not null)
+        {
+            if (product.IsSoldByWeight)
+            {
+                SelectProduct(product);
+                ShowScanFeedback($"✓ {product.Name} identificado! Informe o peso (kg) e toque em Adicionar.");
+                QuantityEntry.Focus();
+                return;
+            }
+
+            var unitsToAdd = _selectedProduct is null &&
+                             int.TryParse(QuantityEntry.Text?.Trim(), out var parsedUnits) &&
+                             parsedUnits > 0
+                ? parsedUnits
+                : 1;
+
+            var currentInCart = _cart.FirstOrDefault(line => line.Product.Id == product.Id)?.Quantity ?? 0m;
+            if (currentInCart + unitsToAdd > product.StockQuantity)
+            {
+                ShowCheckoutError($"Estoque disponível de {product.Name}: {product.StockText}.");
+                return;
+            }
+
+            var existingLine = _cart.FirstOrDefault(item => item.Product.Id == product.Id);
+            if (existingLine is null)
+                _cart.Add(new CartLine(product, unitsToAdd));
+            else
+                existingLine.AddQuantity(unitsToAdd);
+
+            _selectedProduct = null;
+            QuantityTitleLabel.Text = "Quantidade";
+            SetQuantityValue(1m, isKilogram: false);
+            _isUpdatingSearchText = true;
+            ProductSearchEntry.Text = string.Empty;
+            _isUpdatingSearchText = false;
+            _searchResults.Clear();
+            ProductSearchResults.IsVisible = false;
+            NoProductsFoundLabel.IsVisible = false;
+            UpdateTotals();
+            DismissKeyboard();
+            ShowScanFeedback($"✓ {product.Name} adicionado à venda ({unitsToAdd}x · {product.PriceText}).");
+            return;
+        }
+
+        IReadOnlyList<ProductRecord> allProducts = [];
+        try
+        {
+            allProducts = await _commerceService.GetProductsAsync(availableOnly: false);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Falha ao consultar catálogo completo após leitura de código.");
+        }
+
+        var outOfStock = allProducts.FirstOrDefault(p =>
+                             string.Equals(p.Code.Trim(), code, StringComparison.OrdinalIgnoreCase)) ??
+                         BarcodeProductLookupService.TryMatchScaleBarcodeProduct(code, allProducts);
+
+        if (outOfStock is not null)
+        {
+            ShowCheckoutError($"“{outOfStock.Name}” foi identificado, mas está sem estoque cadastrado.");
+            return;
+        }
+
+        if (_authenticationService.CurrentEmployee?.Role == EmployeeRoles.Administration)
+        {
+            var registerNow = await DisplayAlertAsync(
+                "Produto ainda não cadastrado",
+                $"O código {code} ainda não está no catálogo da loja.\nDeseja cadastrá-lo agora (buscando o nome automaticamente) e já incluir na venda?",
+                "Cadastrar agora",
+                "Cancelar");
+
+            if (registerNow)
+            {
+                var editor = new ProductEditorPage(_lookupService, allProducts, code);
+                await Navigation.PushModalAsync(editor);
+                var input = await editor.Completion;
+                if (input is not null)
+                {
+                    try
+                    {
+                        await _commerceService.CreateProductAsync(input);
+                        await RefreshProductsAsync();
+                        if (input.Stock > 0)
+                            await HandleScannedBarcodeAsync(input.Code);
+                        else
+                            ShowScanFeedback($"✓ “{input.Name}” cadastrado no catálogo (estoque 0).");
+                    }
+                    catch (Exception exception)
+                    {
+                        _logger.LogError(exception, "Falha ao cadastrar produto diretamente pelo caixa.");
+                        ShowCheckoutError(exception.Message);
+                    }
+                }
+            }
+            return;
+        }
+
+        var suggestion = await _lookupService.LookupAsync(code);
+        if (suggestion is not null && !string.IsNullOrWhiteSpace(suggestion.Name))
+            ShowCheckoutError($"O produto “{suggestion.Name}” (código {code}) ainda não está cadastrado na loja.");
+        else
+            ShowCheckoutError($"Nenhum produto cadastrado com o código {code}.");
+    }
+
+    private void ShowScanFeedback(string message)
+    {
+        ScanFeedbackLabel.Text = message;
+        ScanFeedbackLabel.IsVisible = true;
+    }
 
     private void OnSearchResultTapped(object? sender, TappedEventArgs e)
     {
@@ -165,6 +308,12 @@ public partial class CheckoutPage : ContentPage
             .ThenBy(product => product.Name)
             .Take(8)
             .ToList();
+
+        if (matches.Count == 0 &&
+            BarcodeProductLookupService.TryMatchScaleBarcodeProduct(normalizedQuery, _availableProducts) is { } scaleProduct)
+        {
+            matches.Add(scaleProduct);
+        }
 
         foreach (var product in matches)
             _searchResults.Add(product);
@@ -429,6 +578,7 @@ public partial class CheckoutPage : ContentPage
             var sale = await _commerceService.CreateSaleAsync(new SaleInput
             {
                 CustomerName = customerName,
+                CustomerDocument = CustomerDocumentEntry.Text ?? string.Empty,
                 PaymentMethod = paymentMethod,
                 AmountPaid = amountPaid,
                 Items = _cart.Select(line => new SaleLineInput
@@ -438,13 +588,39 @@ public partial class CheckoutPage : ContentPage
                 }).ToList()
             }, employee.Name);
 
-            var confirmation = sale.Status == "Pendente"
-                ? $"Venda {sale.SaleNumber} registrada para {sale.CustomerName}. Total em aberto: {FormatCurrency(sale.Total)}."
-                : $"Venda {sale.SaleNumber} concluída. Troco: {FormatCurrency(sale.Change)}.";
-            await DisplayAlertAsync("Venda registrada", confirmation, "OK");
+            var saleItems = await _commerceService.GetSaleItemsAsync(sale.Id);
+            var storeProfile = StoreProfileService.Load();
+            var invoiceText = FiscalReceiptFormatter.FormatSaleInvoice(storeProfile, sale, saleItems);
+
             _cart.Clear();
             AmountReceivedEntry.Text = string.Empty;
+            CustomerDocumentEntry.Text = string.Empty;
             await RefreshProductsAsync();
+
+            var action = await DisplayActionSheetAsync(
+                $"Nota Fiscal · Venda {sale.SaleNumber}",
+                "Fechar",
+                null,
+                "Ver nota fiscal completa",
+                "Compartilhar / Imprimir nota fiscal");
+
+            if (action == "Ver nota fiscal completa")
+            {
+                var shareAfterView = await DisplayAlertAsync(
+                    $"Nota Fiscal · {sale.SaleNumber}",
+                    invoiceText,
+                    "Compartilhar / Imprimir",
+                    "Fechar");
+                if (shareAfterView)
+                {
+                    await ShareInvoiceAsync($"Nota Fiscal {sale.SaleNumber}", invoiceText);
+                }
+            }
+            else if (action == "Compartilhar / Imprimir nota fiscal")
+            {
+                await ShareInvoiceAsync($"Nota Fiscal {sale.SaleNumber}", invoiceText);
+            }
+
             if (employee.Role != EmployeeRoles.Seller)
             {
                 await Shell.Current.GoToAsync(AppRoutes.Sales, false);
@@ -549,6 +725,27 @@ public partial class CheckoutPage : ContentPage
     {
         CheckoutErrorLabel.Text = message;
         CheckoutErrorLabel.IsVisible = true;
+    }
+
+    private static async Task ShareInvoiceAsync(string title, string invoiceText)
+    {
+        var shell = Shell.Current as AppShell;
+        try
+        {
+            if (shell is not null)
+                shell.SuppressAutoSignOut = true;
+
+            await Share.Default.RequestAsync(new ShareTextRequest
+            {
+                Title = title,
+                Text = invoiceText
+            });
+        }
+        finally
+        {
+            if (shell is not null)
+                shell.SuppressAutoSignOut = false;
+        }
     }
 
     private static bool TryParseMoney(string? value, out decimal amount)

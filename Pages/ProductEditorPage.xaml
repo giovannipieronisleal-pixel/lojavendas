@@ -16,24 +16,62 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <VerticalStackLayout Spacing="4">
                         <Label x:Name="TitleLabel" Text="Novo produto" FontFamily="Inter" FontSize="20" TextColor="#242B28" />
-                        <Label x:Name="SubtitleLabel" Text="Cadastre as informações e o estoque inicial." FontFamily="Inter" FontSize="12" TextColor="#727871" />
+                        <Label x:Name="SubtitleLabel" Text="Escaneie o código de barras para preencher automaticamente ou digite os dados." FontFamily="Inter" FontSize="12" TextColor="#727871" />
                     </VerticalStackLayout>
                     <Button Grid.Column="1" Text="✕" BackgroundColor="Transparent" TextColor="#727871" Padding="8,2" Clicked="OnCancelClicked" />
                 </Grid>
 
                 <VerticalStackLayout Spacing="6">
-                    <Label Text="Nome do produto" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
-                    <Entry x:Name="NameEntry" Placeholder="Ex.: Queijo prato / Headphone" FontFamily="Inter" FontSize="14" TextColor="#242B28" PlaceholderColor="#727871" BackgroundColor="White" />
+                    <Label Text="Código de barras / SKU" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                    <Entry x:Name="CodeEntry"
+                           Placeholder="Ex.: 7894900011517 ou código interno"
+                           FontFamily="Inter"
+                           FontSize="14"
+                           TextColor="#242B28"
+                           PlaceholderColor="#727871"
+                           BackgroundColor="White"
+                           ReturnType="Search"
+                           Completed="OnLookupCodeClicked" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Button x:Name="ScanBarcodeButton"
+                                Text="▦  Ler código pela câmera"
+                                ImageSource="icon_barcode.svg"
+                                ContentLayout="Left,8"
+                                BackgroundColor="#EBEFE6"
+                                TextColor="#293F35"
+                                BorderColor="#52675E"
+                                BorderWidth="1"
+                                FontFamily="Inter"
+                                FontSize="13"
+                                Padding="12,10"
+                                Clicked="OnScanBarcodeClicked" />
+                        <Button x:Name="LookupBarcodeButton"
+                                Grid.Column="1"
+                                Text="Buscar nome"
+                                BackgroundColor="White"
+                                TextColor="#293F35"
+                                BorderColor="#D7DBD2"
+                                BorderWidth="1"
+                                FontFamily="Inter"
+                                FontSize="12"
+                                Padding="12,10"
+                                Clicked="OnLookupCodeClicked" />
+                    </Grid>
+                    <Label x:Name="BarcodeStatusLabel"
+                           IsVisible="False"
+                           FontFamily="Inter"
+                           FontSize="12"
+                           TextColor="#416349" />
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Spacing="6">
-                    <Label Text="Código / SKU" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
-                    <Entry x:Name="CodeEntry" Placeholder="Ex.: MER-001" FontFamily="Inter" FontSize="14" TextColor="#242B28" PlaceholderColor="#727871" BackgroundColor="White" />
+                    <Label Text="Nome do produto" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                    <Entry x:Name="NameEntry" Placeholder="Ex.: Refrigerante Cola 2L / Queijo prato" FontFamily="Inter" FontSize="14" TextColor="#242B28" PlaceholderColor="#727871" BackgroundColor="White" />
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Spacing="6">
                     <Label Text="Categoria" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
-                    <Entry x:Name="CategoryEntry" Placeholder="Ex.: Hortifruti / Tecnologia" FontFamily="Inter" FontSize="14" TextColor="#242B28" PlaceholderColor="#727871" BackgroundColor="White" />
+                    <Entry x:Name="CategoryEntry" Placeholder="Ex.: Bebidas / Mercearia / Frios e Laticínios" FontFamily="Inter" FontSize="14" TextColor="#242B28" PlaceholderColor="#727871" BackgroundColor="White" />
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Spacing="6">

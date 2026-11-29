@@ -106,21 +106,29 @@
                     <TapGestureRecognizer Tapped="OnStoreNameClicked" />
                 </Border.GestureRecognizers>
                 <VerticalStackLayout Spacing="4">
+                    <Label Text="INFORMAÇÕES DA LOJA"
+                           FontFamily="Inter"
+                           FontSize="10"
+                           CharacterSpacing="1.2"
+                           TextColor="#D4E6B0" />
                     <HorizontalStackLayout Spacing="8">
                         <Image Source="nav_store.svg" WidthRequest="14" HeightRequest="14" VerticalOptions="Center" />
                         <Label x:Name="StoreNameLabel"
                                Text="Loja Centro"
                                FontFamily="Inter"
                                FontSize="13"
+                               FontAttributes="Bold"
                                TextColor="#F3F4E9"
                                LineBreakMode="TailTruncation"
                                MaximumWidthRequest="170"
                                VerticalTextAlignment="Center"
-                               SemanticProperties.Description="Alterar nome da loja" />
+                               SemanticProperties.Description="Alterar informações da loja e CNPJ" />
                     </HorizontalStackLayout>
-                    <Label Text="Toque para renomear a loja"
+                    <Label x:Name="StoreSubtitleLabel"
+                           Text="Toque para informações da loja e CNPJ"
                            FontFamily="Inter"
                            FontSize="11"
+                           LineBreakMode="TailTruncation"
                            TextColor="#B8C4B8" />
                 </VerticalStackLayout>
             </Border>

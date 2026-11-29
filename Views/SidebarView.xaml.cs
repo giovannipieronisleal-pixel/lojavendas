@@ -1,4 +1,6 @@
 using lojavendas.Models;
+using lojavendas.Pages;
+using lojavendas.Services;
 
 namespace lojavendas.Views;
 
@@ -24,8 +26,18 @@ public partial class SidebarView : ContentView
     public SidebarView()
     {
         InitializeComponent();
-        StoreNameLabel.Text = Preferences.Default.Get("storeName", "Loja Centro");
+        StoreProfileService.ProfileChanged += OnStoreProfileChanged;
+        ApplyStoreProfile(StoreProfileService.Load());
         UpdateSelection();
+    }
+
+    private void OnStoreProfileChanged(object? sender, StoreProfile profile) =>
+        Dispatcher.Dispatch(() => ApplyStoreProfile(profile));
+
+    private void ApplyStoreProfile(StoreProfile profile)
+    {
+        StoreNameLabel.Text = profile.Name;
+        StoreSubtitleLabel.Text = profile.SidebarSubtitle;
     }
 
     private static void OnActiveRouteChanged(BindableObject bindable, object oldValue, object newValue)
@@ -45,7 +57,7 @@ public partial class SidebarView : ContentView
         AnalyticsNav.IsVisible = isAdministrator;
         DebtorsNav.IsVisible = canSeeSales;
         CheckoutNav.IsVisible = employee is not null;
-        StoreNameLabel.Text = Preferences.Default.Get("storeName", "Loja Centro");
+        ApplyStoreProfile(StoreProfileService.Load());
 
         var assetSet = ActiveRoute is "employees" ? "employees"
             : ActiveRoute is "products" ? "products"
@@ -116,26 +128,13 @@ public partial class SidebarView : ContentView
 
     private async void OnStoreNameClicked(object? sender, EventArgs e)
     {
-        var currentName = StoreNameLabel.Text;
-        var newName = await Shell.Current.DisplayPromptAsync(
-            "Nome da loja",
-            "Digite o nome que será exibido no menu.",
-            accept: "Salvar",
-            cancel: "Cancelar",
-            maxLength: 40,
-            initialValue: currentName);
-
-        if (newName is null)
-            return;
-
-        newName = newName.Trim();
-        if (string.IsNullOrWhiteSpace(newName))
+        var currentProfile = StoreProfileService.Load();
+        var editor = new StoreInfoEditorPage(currentProfile);
+        await Shell.Current.Navigation.PushModalAsync(editor);
+        var updated = await editor.Completion;
+        if (updated is not null)
         {
-            await Shell.Current.DisplayAlertAsync("Nome inválido", "Informe um nome para a loja.", "OK");
-            return;
+            ApplyStoreProfile(updated);
         }
-
-        Preferences.Default.Set("storeName", newName);
-        StoreNameLabel.Text = newName;
     }
 }

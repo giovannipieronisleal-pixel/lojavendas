@@ -319,6 +319,15 @@ public sealed class CommerceService
             .ToListAsync();
     }
 
+    public async Task<IReadOnlyList<SaleItemRecord>> GetSaleItemsAsync(int saleId)
+    {
+        await EnsureInitializedAsync();
+        return await _database.Table<SaleItemRecord>()
+            .Where(item => item.SaleId == saleId)
+            .OrderBy(item => item.Id)
+            .ToListAsync();
+    }
+
     public async Task<(IReadOnlyList<SaleRecord> Sales, IReadOnlyList<SaleItemRecord> Items, IReadOnlyList<SalePaymentRecord> Payments)> GetAnalyticsDataAsync()
     {
         await EnsureInitializedAsync();
@@ -497,6 +506,7 @@ public sealed class CommerceService
             createdSale = new SaleRecord
             {
                 CustomerName = customerName,
+                CustomerDocument = NormalizeSpaces(input.CustomerDocument),
                 SellerName = sellerName,
                 PaymentMethod = input.PaymentMethod,
                 Status = isPayLater ? "Pendente" : "Concluída",
@@ -587,7 +597,6 @@ public sealed class CommerceService
             if (_isInitialized)
                 return;
 
-            SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_e_sqlite3());
             await _database.ExecuteScalarAsync<string>("PRAGMA journal_mode=WAL;");
             await _database.ExecuteAsync("PRAGMA synchronous=NORMAL;");
             await _database.CreateTableAsync<ProductRecord>();

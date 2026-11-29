@@ -201,7 +201,6 @@ public sealed class LocalAuthenticationService : ILocalAuthenticationService
             if (_isInitialized)
                 return;
 
-            SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_e_sqlite3());
             await _database.ExecuteScalarAsync<string>("PRAGMA journal_mode=WAL;");
             await _database.ExecuteAsync("PRAGMA synchronous=NORMAL;");
             await _database.CreateTableAsync<UserAccount>();

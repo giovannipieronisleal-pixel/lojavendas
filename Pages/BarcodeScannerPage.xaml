@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="lojavendas.Pages.BarcodeScannerPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:scanner="clr-namespace:BarcodeScanning;assembly=BarcodeScanning.Native.Maui"
+    BackgroundColor="#141A17">
+    <Grid RowDefinitions="Auto,*,Auto" SafeAreaEdges="All">
+        <!-- Cabeçalho -->
+        <Grid Padding="16,14" ColumnDefinitions="*,Auto" ColumnSpacing="12" BackgroundColor="#1D2B24">
+            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                <Label x:Name="TitleLabel"
+                       Text="Ler código de barras"
+                       FontFamily="Inter"
+                       FontSize="18"
+                       FontAttributes="Bold"
+                       TextColor="White" />
+                <Label x:Name="SubtitleLabel"
+                       Text="Aponte a câmera para o código da embalagem."
+                       FontFamily="Inter"
+                       FontSize="12"
+                       TextColor="#B8C4B8" />
+            </VerticalStackLayout>
+            <Button Grid.Column="1"
+                    Text="✕"
+                    FontSize="18"
+                    BackgroundColor="#293F35"
+                    TextColor="White"
+                    MinimumWidthRequest="40"
+                    MinimumHeightRequest="40"
+                    Padding="0"
+                    CornerRadius="20"
+                    VerticalOptions="Center"
+                    Clicked="OnCancelClicked"
+                    SemanticProperties.Description="Fechar câmera" />
+        </Grid>
+
+        <!-- Área da câmera + moldura guia -->
+        <Grid Grid.Row="1" BackgroundColor="Black">
+            <scanner:CameraView x:Name="BarcodeCameraView"
+                                CameraFacing="Back"
+                                CaptureQuality="Medium"
+                                TapToFocusEnabled="True"
+                                VibrationOnDetected="True"
+                                ViewfinderMode="True"
+                                PoolingInterval="120"
+                                OnDetectionFinished="OnDetectionFinished" />
+
+            <!-- Guia visual centralizada (InputTransparent para manter toque de foco na câmera) -->
+            <VerticalStackLayout HorizontalOptions="Center"
+                                 VerticalOptions="Center"
+                                 Spacing="12"
+                                 Padding="24"
+                                 InputTransparent="True">
+                <Border WidthRequest="290"
+                        HeightRequest="175"
+                        BackgroundColor="#18000000"
+                        Stroke="#D4E6B0"
+                        StrokeThickness="2.5"
+                        StrokeShape="RoundRectangle 16">
+                    <Grid>
+                        <BoxView HeightRequest="2"
+                                 Margin="18,0"
+                                 VerticalOptions="Center"
+                                 Color="#CCFF6B57" />
+                    </Grid>
+                </Border>
+                <Border Padding="12,6"
+                        HorizontalOptions="Center"
+                        BackgroundColor="#AA141A17"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 8">
+                    <Label Text="Toque na imagem para ajustar o foco"
+                           FontFamily="Inter"
+                           FontSize="12"
+                           TextColor="#E4E6DF"
+                           HorizontalTextAlignment="Center" />
+                </Border>
+            </VerticalStackLayout>
+        </Grid>
+
+        <!-- Controles inferiores -->
+        <VerticalStackLayout Grid.Row="2" Padding="16,14,16,18" Spacing="10" BackgroundColor="#1D2B24">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Button x:Name="TorchButton"
+                        Text="☀  Lanterna"
+                        BackgroundColor="#293F35"
+                        TextColor="White"
+                        BorderColor="#52675E"
+                        BorderWidth="1"
+                        FontFamily="Inter"
+                        FontSize="13"
+                        Padding="12,11"
+                        Clicked="OnToggleTorchClicked" />
+                <Button Grid.Column="1"
+                        Text="⌨  Digitar código"
+                        BackgroundColor="#293F35"
+                        TextColor="White"
+                        BorderColor="#52675E"
+                        BorderWidth="1"
+                        FontFamily="Inter"
+                        FontSize="13"
+                        Padding="12,11"
+                        Clicked="OnManualEntryClicked" />
+            </Grid>
+            <Button Text="Cancelar"
+                    BackgroundColor="Transparent"
+                    TextColor="#D7DBD2"
+                    BorderColor="#3B4F46"
+                    BorderWidth="1"
+                    FontFamily="Inter"
+                    FontSize="13"
+                    Padding="12,10"
+                    Clicked="OnCancelClicked" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

@@ -47,7 +47,11 @@
                                         <Image Source="icon_barcode.svg"
                                                WidthRequest="20"
                                                HeightRequest="20"
-                                               VerticalOptions="Center" />
+                                               VerticalOptions="Center">
+                                            <Image.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnScanBarcodeClicked" />
+                                            </Image.GestureRecognizers>
+                                        </Image>
                                         <Entry x:Name="ProductSearchEntry"
                                                Grid.Column="1"
                                                Placeholder="Digite o nome ou código"
@@ -71,6 +75,26 @@
                                                 SemanticProperties.Description="Pesquisar produtos" />
                                     </Grid>
                                 </Border>
+
+                                <Button x:Name="ScanCheckoutBarcodeButton"
+                                        Text="▦  Ler código de barras pela câmera"
+                                        ImageSource="icon_barcode.svg"
+                                        ContentLayout="Left,8"
+                                        MinimumHeightRequest="44"
+                                        BackgroundColor="#EBEFE6"
+                                        TextColor="#293F35"
+                                        BorderColor="#52675E"
+                                        BorderWidth="1"
+                                        FontFamily="Inter"
+                                        FontSize="13"
+                                        Padding="12,10"
+                                        Clicked="OnScanBarcodeClicked" />
+
+                                <Label x:Name="ScanFeedbackLabel"
+                                       IsVisible="False"
+                                       FontFamily="Inter"
+                                       FontSize="12"
+                                       TextColor="#416349" />
 
                                 <!-- Resultados da busca sem CollectionView aninhado dentro do ScrollView -->
                                 <Border x:Name="ProductSearchResults"
@@ -272,6 +296,18 @@
                                            FontFamily="Inter"
                                            FontSize="15"
                                            TextChanged="OnAmountReceivedChanged"
+                                           TextColor="#242B28"
+                                           PlaceholderColor="#727871"
+                                           BackgroundColor="#F6F5F0" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Spacing="6">
+                                    <Label Text="CPF/CNPJ na nota (opcional)" FontFamily="Inter" FontSize="12" TextColor="#242B28" />
+                                    <Entry x:Name="CustomerDocumentEntry"
+                                           Placeholder="Digite o CPF ou CNPJ do consumidor"
+                                           Keyboard="Numeric"
+                                           MaxLength="20"
+                                           FontFamily="Inter"
+                                           FontSize="14"
                                            TextColor="#242B28"
                                            PlaceholderColor="#727871"
                                            BackgroundColor="#F6F5F0" />

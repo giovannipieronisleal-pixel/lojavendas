@@ -78,15 +78,28 @@
                 <Border BackgroundColor="White" Stroke="#D7DBD2" StrokeShape="RoundRectangle 10">
                     <VerticalStackLayout Spacing="0">
                         <Label x:Name="ProductListCountLabel" Text="Todos os produtos  0" Padding="16,16,16,8" FontFamily="Inter" FontSize="14" FontAttributes="Bold" TextColor="#293F35" />
-                        <Entry x:Name="ProductFilterEntry"
-                               Margin="16,0,16,8"
-                               Placeholder="Buscar produto por nome, código ou categoria"
-                               FontFamily="Inter"
-                               FontSize="14"
-                               TextColor="#242B28"
-                               PlaceholderColor="#727871"
-                               BackgroundColor="#F6F5F0"
-                               TextChanged="OnProductFilterTextChanged" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="16,0,16,8">
+                            <Entry x:Name="ProductFilterEntry"
+                                   Placeholder="Buscar produto por nome, código ou categoria"
+                                   FontFamily="Inter"
+                                   FontSize="14"
+                                   TextColor="#242B28"
+                                   PlaceholderColor="#727871"
+                                   BackgroundColor="#F6F5F0"
+                                   TextChanged="OnProductFilterTextChanged" />
+                            <Button Grid.Column="1"
+                                    Text="Ler código"
+                                    ImageSource="icon_barcode.svg"
+                                    ContentLayout="Left,6"
+                                    BackgroundColor="#EBEFE6"
+                                    TextColor="#293F35"
+                                    BorderColor="#52675E"
+                                    BorderWidth="1"
+                                    FontFamily="Inter"
+                                    FontSize="12"
+                                    Padding="12,10"
+                                    Clicked="OnScanFilterBarcodeClicked" />
+                        </Grid>
                         <VerticalStackLayout x:Name="EmptyStateLayout" Padding="24" Spacing="6" HorizontalOptions="Center" IsVisible="False">
                             <Label Text="Nenhum produto encontrado" FontFamily="Inter" FontSize="14" TextColor="#242B28" HorizontalTextAlignment="Center" />
                             <Label Text="Use “Novo produto” para começar o catálogo." FontFamily="Inter" FontSize="12" TextColor="#727871" HorizontalTextAlignment="Center" />

@@ -1,3 +1,4 @@
+using BarcodeScanning;
 using lojavendas.Services;
 using lojavendas.Pages;
 using Microsoft.Extensions.Logging;
@@ -11,6 +12,7 @@ namespace lojavendas
             var builder = MauiApp.CreateBuilder();
             builder
                 .UseMauiApp<App>()
+                .UseBarcodeScanning()
                 .ConfigureFonts(fonts =>
                 {
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
@@ -20,11 +22,14 @@ namespace lojavendas
 
             builder.Services.AddSingleton<ILocalAuthenticationService, LocalAuthenticationService>();
             builder.Services.AddSingleton<CommerceService>();
+            builder.Services.AddSingleton<BarcodeProductLookupService>();
             builder.Services.AddTransient<MainPage>();
             builder.Services.AddTransient<EmployeesPage>();
             builder.Services.AddTransient<SalesPage>();
             builder.Services.AddTransient<ProductsPage>();
-            builder.Services.AddTransient<ProductEditorPage>();
+            builder.Services.AddTransient<ProductEditorPage>(sp =>
+                new ProductEditorPage(sp.GetRequiredService<BarcodeProductLookupService>()));
+            builder.Services.AddTransient<StoreInfoEditorPage>();
             builder.Services.AddTransient<AnalyticsPage>();
             builder.Services.AddTransient<CheckoutPage>();
             builder.Services.AddTransient<DebtorsPage>();

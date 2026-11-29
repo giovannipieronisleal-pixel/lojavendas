@@ -28,5 +28,7 @@
 	</array>
 	<key>XSAppIconAssets</key>
 	<string>Assets.xcassets/appicon.appiconset</string>
+	<key>NSCameraUsageDescription</key>
+	<string>A câmera é usada para ler o código de barras dos produtos no cadastro e no caixa.</string>
 </dict>
 </plist>

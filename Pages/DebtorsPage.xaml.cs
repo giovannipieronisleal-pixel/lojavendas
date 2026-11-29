@@ -220,6 +220,8 @@ public partial class DebtorsPage : ContentPage
         IReadOnlyDictionary<int, SaleRecord> salesById,
         decimal remainingBalance)
     {
+        var store = StoreProfileService.Load();
+        var header = BuildStoreHeader(store);
         var first = payments[0];
         var lines = payments.Select(payment =>
         {
@@ -233,7 +235,8 @@ public partial class DebtorsPage : ContentPage
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Distinct();
 
-        return "COMPROVANTE DE PAGAMENTO\n\n" +
+        return header +
+               "COMPROVANTE DE PAGAMENTO\n\n" +
                $"Cliente: {customerName}\n" +
                $"Data: {first.CreatedAtText}\n" +
                $"Forma de pagamento: {first.PaymentMethod}\n" +
@@ -242,22 +245,45 @@ public partial class DebtorsPage : ContentPage
                string.Join("\n", lines) + "\n\n" +
                $"Saldo restante do cliente: {FormatCurrency(Math.Max(0, remainingBalance))}\n" +
                $"Atendente(s) da venda: {string.Join(", ", sellers)}\n\n" +
-               "Comprovante comercial; não substitui nota fiscal.";
+               (string.IsNullOrWhiteSpace(store.FooterMessage) ? "Obrigado pela preferência!" : store.FooterMessage);
     }
 
-    private static string FormatReceipt(SaleRecord sale, SalePaymentRecord payment) =>
-        $"COMPROVANTE DE PAGAMENTO\n\n" +
-        $"Comprovante: {payment.ReceiptNumber}\n" +
-        $"Venda: {sale.SaleNumber}\n" +
-        $"Cliente: {sale.CustomerDisplay}\n" +
-        $"Data: {payment.CreatedAtText}\n" +
-        $"Forma de pagamento: {payment.PaymentMethod}\n" +
-        $"Valor recebido: {FormatCurrency(payment.Amount)}\n" +
-        $"Total da venda: {FormatCurrency(payment.SaleTotal)}\n" +
-        $"Total pago: {FormatCurrency(payment.TotalPaid)}\n" +
-        $"Saldo restante: {FormatCurrency(payment.OutstandingAfter)}\n" +
-        $"Atendente: {sale.SellerName}\n\n" +
-        "Comprovante comercial; não substitui nota fiscal.";
+    private static string FormatReceipt(SaleRecord sale, SalePaymentRecord payment)
+    {
+        var store = StoreProfileService.Load();
+        var header = BuildStoreHeader(store);
+        return header +
+               "COMPROVANTE DE PAGAMENTO\n\n" +
+               $"Comprovante: {payment.ReceiptNumber}\n" +
+               $"Venda: {sale.SaleNumber}\n" +
+               $"Cliente: {sale.CustomerDisplay}\n" +
+               $"Data: {payment.CreatedAtText}\n" +
+               $"Forma de pagamento: {payment.PaymentMethod}\n" +
+               $"Valor recebido: {FormatCurrency(payment.Amount)}\n" +
+               $"Total da venda: {FormatCurrency(payment.SaleTotal)}\n" +
+               $"Total pago: {FormatCurrency(payment.TotalPaid)}\n" +
+               $"Saldo restante: {FormatCurrency(payment.OutstandingAfter)}\n" +
+               $"Atendente: {sale.SellerName}\n\n" +
+               (string.IsNullOrWhiteSpace(store.FooterMessage) ? "Obrigado pela preferência!" : store.FooterMessage);
+    }
+
+    private static string BuildStoreHeader(StoreProfile store)
+    {
+        var lines = new List<string> { store.Name.ToUpperInvariant() };
+        if (!string.IsNullOrWhiteSpace(store.LegalName) &&
+            !string.Equals(store.LegalName, store.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            lines.Add($"Razão Social: {store.LegalName}");
+        }
+        if (!string.IsNullOrWhiteSpace(store.Cnpj))
+            lines.Add($"CNPJ: {store.FormattedCnpj}");
+        if (!string.IsNullOrWhiteSpace(store.StateRegistration))
+            lines.Add($"IE: {store.StateRegistration}");
+        if (!string.IsNullOrWhiteSpace(store.Address))
+            lines.Add(store.Address);
+        lines.Add(new string('─', 36));
+        return string.Join("\n", lines) + "\n";
+    }
 
     private static async Task ShareReceiptAsync(string title, string receipt)
     {

@@ -14,6 +14,9 @@ public sealed class SaleRecord
     [MaxLength(120)]
     public string CustomerName { get; set; } = string.Empty;
 
+    [MaxLength(32)]
+    public string CustomerDocument { get; set; } = string.Empty;
+
     [MaxLength(120)]
     public string SellerName { get; set; } = string.Empty;
 
@@ -168,6 +171,7 @@ public sealed class SaleLineInput
 public sealed class SaleInput
 {
     public string CustomerName { get; init; } = string.Empty;
+    public string CustomerDocument { get; init; } = string.Empty;
     public string PaymentMethod { get; init; } = string.Empty;
     public decimal AmountPaid { get; init; }
     public IReadOnlyList<SaleLineInput> Items { get; init; } = [];

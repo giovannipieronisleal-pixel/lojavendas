@@ -1,30 +1,57 @@
 using System.Globalization;
 using lojavendas.Models;
+using lojavendas.Services;
 
 namespace lojavendas.Pages;
 
 public partial class ProductEditorPage : ContentPage
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+    private readonly BarcodeProductLookupService _lookupService;
+    private readonly IReadOnlyList<ProductRecord> _existingProducts;
     private readonly TaskCompletionSource<ProductInput?> _completion =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly bool _isEditing;
+    private readonly int? _editingProductId;
+    private readonly string? _initialBarcode;
+    private bool _initialLookupTriggered;
+    private bool _suppressAutoCloseResult;
+    private CancellationTokenSource? _lookupCts;
     private string _saleUnit = ProductUnits.Unit;
 
     public ProductEditorPage()
+        : this(new BarcodeProductLookupService(), [], null)
+    {
+    }
+
+    public ProductEditorPage(
+        BarcodeProductLookupService lookupService,
+        IReadOnlyList<ProductRecord>? existingProducts = null,
+        string? initialBarcode = null)
     {
         InitializeComponent();
+        _lookupService = lookupService;
+        _existingProducts = existingProducts ?? [];
+        _initialBarcode = string.IsNullOrWhiteSpace(initialBarcode) ? null : initialBarcode.Trim();
         SetSaleUnit(ProductUnits.Unit);
+
+        if (_initialBarcode is not null)
+            CodeEntry.Text = _initialBarcode;
     }
 
     /// <summary>
     /// Abre o editor preenchido com os dados de um produto existente.
     /// </summary>
-    public ProductEditorPage(ProductRecord product) : this()
+    public ProductEditorPage(
+        ProductRecord product,
+        BarcodeProductLookupService? lookupService = null,
+        IReadOnlyList<ProductRecord>? existingProducts = null)
+        : this(lookupService ?? new BarcodeProductLookupService(), existingProducts, null)
     {
         _isEditing = true;
+        _editingProductId = product.Id;
         TitleLabel.Text = "Editar produto";
-        SubtitleLabel.Text = "Altere as informações, o preço ou corrija o estoque.";
+        SubtitleLabel.Text = "Altere as informações, escaneie um novo código ou corrija o estoque.";
         NameEntry.Text = product.Name;
         CodeEntry.Text = product.Code;
         CategoryEntry.Text = product.Category;
@@ -34,6 +61,160 @@ public partial class ProductEditorPage : ContentPage
     }
 
     public Task<ProductInput?> Completion => _completion.Task;
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (!_initialLookupTriggered && _initialBarcode is not null)
+        {
+            _initialLookupTriggered = true;
+            await LookupAndApplyBarcodeAsync(_initialBarcode, overwriteExistingFields: true);
+        }
+    }
+
+    protected override void OnDisappearing()
+    {
+        if (!_suppressAutoCloseResult)
+        {
+            _lookupCts?.Cancel();
+            _completion.TrySetResult(null);
+        }
+        base.OnDisappearing();
+    }
+
+    private async void OnScanBarcodeClicked(object? sender, EventArgs e)
+    {
+        ErrorLabel.IsVisible = false;
+        _suppressAutoCloseResult = true;
+        string? scannedCode;
+        try
+        {
+            scannedCode = await BarcodeScannerPage.ScanAsync(
+                this,
+                "Ler código do produto",
+                "Aponte a câmera para o código de barras para preencher o nome.");
+        }
+        finally
+        {
+            _suppressAutoCloseResult = false;
+        }
+
+        if (string.IsNullOrWhiteSpace(scannedCode))
+            return;
+
+        CodeEntry.Text = scannedCode.Trim();
+        await LookupAndApplyBarcodeAsync(scannedCode.Trim(), overwriteExistingFields: !_isEditing);
+    }
+
+    private async void OnLookupCodeClicked(object? sender, EventArgs e)
+    {
+        ErrorLabel.IsVisible = false;
+        var code = CodeEntry.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            ShowBarcodeStatus("Digite ou leia um código de barras antes de buscar o nome.", isWarning: true);
+            return;
+        }
+
+        await LookupAndApplyBarcodeAsync(code, overwriteExistingFields: true);
+    }
+
+    private async Task LookupAndApplyBarcodeAsync(string code, bool overwriteExistingFields)
+    {
+        var duplicate = _existingProducts.FirstOrDefault(p =>
+            p.Id != _editingProductId &&
+            string.Equals(p.Code.Trim(), code, StringComparison.OrdinalIgnoreCase));
+
+        if (duplicate is not null)
+        {
+            ShowBarcodeStatus(
+                $"Atenção: este código já está cadastrado como “{duplicate.Name}” ({duplicate.PriceText}).",
+                isWarning: true);
+            return;
+        }
+
+        _lookupCts?.Cancel();
+        _lookupCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _lookupCts = cts;
+
+        LookupBarcodeButton.IsEnabled = false;
+        ShowBarcodeStatus("Consultando produto pelo código de barras...", isMuted: true);
+
+        try
+        {
+            var suggestion = await _lookupService.LookupAsync(code, cts.Token);
+            if (cts.IsCancellationRequested)
+                return;
+
+            if (suggestion is null)
+            {
+                ShowBarcodeStatus(
+                    "Código lido! Produto não encontrado na base online — informe o nome manualmente.",
+                    isMuted: true);
+                if (string.IsNullOrWhiteSpace(NameEntry.Text))
+                    NameEntry.Focus();
+                return;
+            }
+
+            if (suggestion.SuggestedSaleUnit == ProductUnits.Kilogram && !_isEditing)
+                SetSaleUnit(ProductUnits.Kilogram);
+
+            if (!string.IsNullOrWhiteSpace(suggestion.Name) &&
+                (overwriteExistingFields || string.IsNullOrWhiteSpace(NameEntry.Text)))
+            {
+                NameEntry.Text = suggestion.Name;
+            }
+
+            if (!string.IsNullOrWhiteSpace(suggestion.Category) &&
+                (overwriteExistingFields || string.IsNullOrWhiteSpace(CategoryEntry.Text)))
+            {
+                CategoryEntry.Text = suggestion.Category;
+            }
+
+            if (string.IsNullOrWhiteSpace(suggestion.Name))
+            {
+                ShowBarcodeStatus(
+                    "Etiqueta de balança identificada (venda por quilo). Informe o código PLU e o nome do frio/produto.",
+                    isMuted: true);
+                NameEntry.Focus();
+            }
+            else
+            {
+                ShowBarcodeStatus($"✓ Nome preenchido automaticamente: {suggestion.Name}", isSuccess: true);
+                if (string.IsNullOrWhiteSpace(PriceEntry.Text))
+                    PriceEntry.Focus();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Nova consulta iniciada ou tela fechada.
+        }
+        catch (Exception)
+        {
+            ShowBarcodeStatus(
+                "Sem conexão para buscar o nome agora. O código já foi preenchido.",
+                isMuted: true);
+        }
+        finally
+        {
+            if (ReferenceEquals(_lookupCts, cts))
+                LookupBarcodeButton.IsEnabled = true;
+        }
+    }
+
+    private void ShowBarcodeStatus(string message, bool isSuccess = false, bool isWarning = false, bool isMuted = false)
+    {
+        BarcodeStatusLabel.Text = message;
+        BarcodeStatusLabel.TextColor = isWarning
+            ? Color.FromArgb("#B84F42")
+            : isSuccess
+                ? Color.FromArgb("#416349")
+                : isMuted
+                    ? Color.FromArgb("#727871")
+                    : Color.FromArgb("#242B28");
+        BarcodeStatusLabel.IsVisible = true;
+    }
 
     private void OnUnitModeClicked(object? sender, EventArgs e) =>
         SetSaleUnit(ProductUnits.Unit);
@@ -105,6 +286,7 @@ public partial class ProductEditorPage : ContentPage
             return;
         }
 
+        _lookupCts?.Cancel();
         _completion.TrySetResult(new ProductInput
         {
             Name = NameEntry.Text.Trim(),
@@ -119,6 +301,7 @@ public partial class ProductEditorPage : ContentPage
 
     private async void OnCancelClicked(object? sender, EventArgs e)
     {
+        _lookupCts?.Cancel();
         _completion.TrySetResult(null);
         await Navigation.PopModalAsync();
     }
