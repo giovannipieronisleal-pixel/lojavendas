@@ -63,8 +63,20 @@ public partial class ProductsPage : ContentPage
         }
     }
 
-    private void OnProductFilterTextChanged(object? sender, TextChangedEventArgs e) =>
+    private void OnProductFilterTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (ClearProductFilterButton is not null)
+            ClearProductFilterButton.IsVisible = !string.IsNullOrEmpty(e.NewTextValue);
         ApplyFilter();
+    }
+
+    private void OnClearProductFilterClicked(object? sender, EventArgs e)
+    {
+        ProductFilterEntry.Text = string.Empty;
+        if (ClearProductFilterButton is not null)
+            ClearProductFilterButton.IsVisible = false;
+        ApplyFilter();
+    }
 
     private async void OnCategoryFilterClicked(object? sender, EventArgs e)
     {

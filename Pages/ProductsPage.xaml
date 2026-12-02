@@ -99,14 +99,39 @@
                                     Clicked="OnCategoryFilterClicked" />
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="16,0,16,8">
-                            <Entry x:Name="ProductFilterEntry"
-                                   Placeholder="Buscar produto por nome, código ou categoria"
-                                   FontFamily="Inter"
-                                   FontSize="14"
-                                   TextColor="#242B28"
-                                   PlaceholderColor="#727871"
-                                   BackgroundColor="#F6F5F0"
-                                   TextChanged="OnProductFilterTextChanged" />
+                            <Border BackgroundColor="#F6F5F0"
+                                    Stroke="#D7DBD2"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 8"
+                                    Padding="4,0,8,0">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="2" VerticalOptions="Center">
+                                    <Button x:Name="ClearProductFilterButton"
+                                            Text="✕"
+                                            IsVisible="False"
+                                            FontFamily="Inter"
+                                            FontSize="13"
+                                            TextColor="#727871"
+                                            BackgroundColor="Transparent"
+                                            Padding="0"
+                                            WidthRequest="30"
+                                            HeightRequest="30"
+                                            MinimumWidthRequest="30"
+                                            MinimumHeightRequest="30"
+                                            VerticalOptions="Center"
+                                            Clicked="OnClearProductFilterClicked"
+                                            SemanticProperties.Description="Limpar pesquisa" />
+                                    <Entry x:Name="ProductFilterEntry"
+                                           Grid.Column="1"
+                                           Placeholder="Buscar produto por nome, código ou categoria"
+                                           FontFamily="Inter"
+                                           FontSize="14"
+                                           TextColor="#242B28"
+                                           PlaceholderColor="#727871"
+                                           BackgroundColor="Transparent"
+                                           VerticalOptions="Center"
+                                           TextChanged="OnProductFilterTextChanged" />
+                                </Grid>
+                            </Border>
                             <Button Grid.Column="1"
                                     Text="Ler código"
                                     ImageSource="icon_barcode.svg"
